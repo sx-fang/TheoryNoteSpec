@@ -540,10 +540,17 @@ def audit_note(tex, manifest=None, *, folder=HOME, aux=None):
 
 
 def standalone(tex, cls):
-    """Inline the reviewed class without writing a .cls on the recipient's system."""
+    """Embed the class and its MIT notice without adding text to the PDF."""
+    license_text = (HOME / "LICENSE").read_text(encoding="utf-8").strip()
+    require(license_text.startswith("MIT License\n") and "Copyright (c)" in license_text
+            and "Permission is hereby granted" in license_text and license_text.endswith("SOFTWARE."),
+            "Restore the complete MIT notice in LICENSE before exporting")
+    notice = "\n".join("% " + line if line else "%" for line in license_text.splitlines())
     start = r"\LoadClass[10pt,a4paper]{article}"
     body = cls.split(start, 1)[1].split(r"\endinput", 1)[0]
     return tex.replace(CLASS, r"\documentclass[10pt,a4paper]{article}" + "\n" +
+                       "% This notice covers the embedded TheoryNoteSpec template and class.\n" +
+                       notice + "\n" +
                        r"\makeatletter" + body + r"\makeatother", 1)
 
 
@@ -552,7 +559,7 @@ if __name__ == "__main__":
     parser.add_argument("tex", type=Path)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--aux", type=Path)
-    parser.add_argument("--export", type=Path, help="new, self-contained TeX file")
+    parser.add_argument("--export", type=Path, help="new, self-contained TeX file with the MIT notice")
     args = parser.parse_args()
     try:
         tex = args.tex.read_text(encoding="utf-8-sig")
@@ -563,8 +570,9 @@ if __name__ == "__main__":
         require(isinstance(manifest, dict), "expected an independent manifest")
         report = audit_note(tex, manifest, aux=aux)
         if args.export:
+            exported = standalone(tex, cls.decode("utf-8"))
             with args.export.open("x", encoding="utf-8", newline="\n") as stream:
-                stream.write(standalone(tex, cls.decode("utf-8")))
+                stream.write(exported)
         print(f"PASS {len(report.scope)} results, {len(report.clauses)} clauses, "
               f"{sum(len(v['references']) for v in report.clauses.values())} printed and "
               f"{sum(len(v['premises']) for v in report.clauses.values())} expanded premises. "

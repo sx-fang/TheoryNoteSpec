@@ -239,6 +239,27 @@ class TemplateChecks(unittest.TestCase):
         self.assertIn(r"\newcommand{\Premises}", exported)
         self.assertEqual(check_guide(exported, SPEC), check_guide(TEX, SPEC))
 
+    def test_export_preserves_the_mit_notice_as_comments(self):
+        exported = standalone(TEX, CLS)
+        self.assertEqual(exported.count("% MIT License\n"), 1)
+        start = exported.index("% MIT License\n")
+        stop = exported.index(r"\makeatletter", start)
+        lines = exported[start:stop].splitlines()
+        self.assertTrue(all(line == "%" or line.startswith("% ") for line in lines))
+        restored = "\n".join(line[2:] for line in lines) + "\n"
+        self.assertEqual(restored, (ROOT / "LICENSE").read_text(encoding="utf-8"))
+        self.assertEqual(exported.split(r"\begin{document}", 1)[1],
+                         TEX.split(r"\begin{document}", 1)[1])
+
+    def test_export_requires_the_project_license(self):
+        with patch.object(Path, "read_text", side_effect=FileNotFoundError):
+            with self.assertRaises(FileNotFoundError):
+                standalone(TEX, CLS)
+        for incorrect in ("", "MIT License\nCopyright (c) 2026", "Attribution 4.0 International"):
+            with self.subTest(text=incorrect), patch.object(Path, "read_text", return_value=incorrect):
+                with self.assertRaisesRegex(ValueError, "MIT notice"):
+                    standalone(TEX, CLS)
+
 
 if __name__ == "__main__":
     unittest.main()

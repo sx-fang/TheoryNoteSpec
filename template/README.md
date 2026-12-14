@@ -1,6 +1,6 @@
 # Using the theorynote class
 
-[Example PDF](theory_note_template.pdf) · [LaTeX source](theory_note_template.tex) · [Class](theorynote.cls) · [Manifest](theory_note_template.json) · [Writing rules](../theory_note_spec.md)
+[Example PDF](theory_note_template.pdf) · [LaTeX source](theory_note_template.tex) · [Class](theorynote.cls) · [Manifest](theory_note_template.json) · [Writing rules](../theory_note_spec.md) · [Publishing your note](../README.md#your-notes-and-papers)
 
 Keep the class, source and manifest together. Replace the title and content. Preserve `\documentclass{theorynote}`, the table of contents and the fixed reading guide. Maintain all styling in the class. Use stable keys beginning with an English letter, followed by letters, digits, underscores or hyphens. Keep display numbers out of keys.
 
@@ -121,6 +121,8 @@ Write-Output "$build\$base.pdf"
 ### Optional exports
 
 For a single-file source, append `--export path/to/new-file.tex` to the checker command. The file must be new. Compile it in a separate directory without the class and compare the pages with the full edition. Continue editing the original source.
+
+The export embeds the class and its complete [MIT notice](../LICENSE) as LaTeX code and comments, respectively. Keep the notice when sharing the exported source. If you distribute the class separately, include `LICENSE` with it. The [permission for your own notes](../README.md#your-notes-and-papers) covers the fixed guide and rendered layout.
 
 For a requested statements-only edition or a regression check, run `pdflatex -no-shell-escape -jobname=short '\def\StatementsOnly{1}\input{theory_note_template.tex}'` in the isolated build directory. Repeat until stable. Check that it contains only the front matter and main statements with no dangling links to proofs.
 

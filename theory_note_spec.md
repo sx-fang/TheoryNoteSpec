@@ -146,7 +146,9 @@ Match each proof to the statement key, order and clause labels. Link result titl
 
 ## Fixed reading guide
 
-Insert the following block exactly once after the contents. Follow it with the definition table, bibliography entries and main statements in that order. Omit the table if there are no named terms. A proof may still need a bibliography entry. Normalize line endings to LF and ignore only blank lines at the two ends. Never reorder, extend, abbreviate or import the block through another file or macro. Its symbols illustrate syntax and declare no objects for the note. Changes to the common text require explicit approval.
+Insert the following block exactly once after the contents. Follow it with the definition table, bibliography entries and main statements in that order. Omit the table if there are no named terms. A proof may still need a bibliography entry. Normalize line endings to LF and ignore only blank lines at the two ends. Never reorder, extend, abbreviate or import the block through another file or macro. Its symbols illustrate syntax and declare no objects for the note.
+
+The verbatim requirement applies to notes checked against this version. Changes to the project's common text require explicit approval. See [licensing](README.md#licensing) for permissions to adapt the specification and publish your own notes.
 
 ```latex
 \medskip
