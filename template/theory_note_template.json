@@ -1,28 +1,32 @@
 {
   "groups": [
     {"key": "space", "members": ["space"]},
-    {"key": "map", "members": ["self", "rate"], "entries": ["self", "residual", "rate"]},
-    {"key": "errors", "members": ["window", "vanishing"]}
+    {"key": "map", "members": ["self", "factor", "rate"], "entries": ["self", "residual", "factor", "rate"]},
+    {"key": "fixed", "members": ["point", "invariance"]},
+    {"key": "window", "members": ["interval", "bound"]}
   ],
   "entries": {
     "space":     {"introduces": ["X", "d"], "needs": []},
     "self":      {"introduces": ["T"], "needs": ["space"]},
     "residual":  {"introduces": ["r"], "needs": ["space", "self"]},
-    "rate":      {"introduces": ["q"], "needs": ["space", "self"]},
-    "fixed":     {"introduces": ["p"], "needs": ["space", "self"]},
+    "factor":    {"introduces": ["q"], "needs": []},
+    "rate":      {"introduces": [], "needs": ["space", "self", "factor"]},
+    "point":     {"introduces": ["p"], "needs": ["space"]},
+    "invariance": {"introduces": [], "needs": ["self", "point"]},
     "powers":    {"introduces": ["\\mathbb{N}"], "needs": []},
     "path":      {"introduces": ["x"], "needs": ["powers", "space"]},
     "defect":    {"introduces": ["\\delta"], "needs": ["powers", "space", "self", "path"]},
-    "window":    {"introduces": ["k", "N", "\\varepsilon"], "needs": ["powers", "defect"]},
+    "interval":  {"introduces": ["k", "N", "\\varepsilon"], "needs": ["powers"]},
+    "bound":     {"introduces": [], "needs": ["powers", "defect", "interval"]},
     "vanishing": {"introduces": [], "needs": ["defect"]}
   },
   "clauses": [
     {"name": "estimate", "references": ["space", "map", "fixed"],
-     "premises": ["space", "self", "rate", "fixed"]},
+     "premises": ["space", "self", "factor", "rate", "point", "invariance"]},
     {"name": "iteration:a", "references": ["space", "map", "fixed", "path", "window"],
-     "premises": ["space", "self", "rate", "fixed", "path", "window"]},
+     "premises": ["space", "self", "factor", "rate", "point", "invariance", "path", "interval", "bound"]},
     {"name": "iteration:b", "references": ["space", "map", "fixed", "path", "vanishing"],
-     "premises": ["space", "self", "rate", "fixed", "path", "vanishing"]},
+     "premises": ["space", "self", "factor", "rate", "point", "invariance", "path", "vanishing"]},
     {"name": "variation", "references": ["space", "self"],
      "premises": ["space", "self"]}
   ]

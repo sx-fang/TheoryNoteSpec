@@ -4,7 +4,9 @@
 
 **Source** [Residual Bounds and Inexact Fixed Point Iterations](theory_note_template.tex), v1.0-preview. This is an original example. There is no external manuscript to compare.
 
-**Coverage** All four clauses in the [manifest](theory_note_template.json). The [PDF](theory_note_template.pdf) places definitions on page 1, statements on page 2 and proofs on page 3. The printed premise counts are 3, 5, 5 and 2. Expanding the groups gives 4, 6, 6 and 2.
+**Coverage** All four clauses in the [manifest](theory_note_template.json). The [PDF](theory_note_template.pdf) has main statements on pages 1–2, a supplementary result on page 2 and proofs on page 3. The printed premise counts are 3, 5, 5 and 2. Expanding the groups gives 6, 9, 8 and 2. Each count includes the data declarations.
+
+The declarations of $q$, $p$ and $(k,N,\varepsilon)$ retain their original domains. Their respective conditions are A2(c), A4(b) and A8(b). Reading the formulas without line breaks, D5(b) binds $t$ across both recursive clauses and $n$ only in the second. In Step 3 the bracket ends the bound on $n$ before the limit binds its own index.
 
 **Lean** No Lean build or machine verification. The arguments below are paper checks.
 
@@ -12,15 +14,15 @@
 
 ### estimate [checked]
 
-Theorem 1, (1.1). By A1, A2(a), D3 and A4, $r(p)=0$. Lemma 3 with $y=p$ and the contraction bound A2(b) give $r(x)\le (1+q)d(x,p)$. The triangle inequality through $T(x)$ gives $(1-q)d(x,p)\le r(x)$. Both divisors are positive for $0\le q<1$. A4 supplies the fixed point, so no completeness assumption enters.
+Theorem 1, (1.1). By A1, A2(a), D3 and A4, $r(p)=0$. Lemma 3 with $y=p$ and the contraction bound A2(c) give $r(x)\le (1+q)d(x,p)$. The triangle inequality through $T(x)$ gives $(1-q)d(x,p)\le r(x)$. A2(b) makes both divisors positive. A4(a) supplies $p$ and A4(b) requires $T(p)=p$. No completeness assumption enters.
 
 ### iteration:a [checked]
 
-Theorem 2(a), (2.1). In the window A8(a), D7 and A2(b) give $d(x_{i+1},p)\le\varepsilon+q d(x_i,p)$. The bound $b_n$ in Step 2 has $b_0=d(x_k,p)$ and $b_{n+1}=q b_n+\varepsilon$. For $0\le n<N$, $i=k+n$ lies in the window and $q\ge0$ preserves the induction inequality. The base case covers $N=0$, including $q=0$ by D5.
+Theorem 2(a), (2.1). A8(a) gives the interval data. By A6 the iterates lie in $X$. In the specified interval, D7, A8(b), the triangle inequality, A4 and A2(c) give $d(x_{i+1},p)\le\varepsilon+q d(x_i,p)$. The bound $b_n$ in Step 2 has $b_0=d(x_k,p)$ and $b_{n+1}=q b_n+\varepsilon$. For $0\le n<N$, $i=k+n$ lies in the interval and $q\ge0$ preserves the induction inequality. The base case covers $N=0$, including $q=0$ by D5(b).
 
 ### iteration:b [checked]
 
-Theorem 2(b), (2.2). Step 3 gives $0\le q^n\le 1/(1+n(1-q))\to0$. For each $\eta>0$, A8(b) supplies one $j$ that bounds all later defects by $(1-q)\eta/2$. This proves A8(a) with $k=j$, $N=n$ and $\varepsilon=(1-q)\eta/2$ for every $n\ge0$. Apply (a), then choose $m$ so that $q^n d(x_j,p)<\eta/2$ for all $n\ge m$. Taking $l=j+m$ proves (b). No premise from (a) is inherited.
+Theorem 2(b), (2.2). Step 3 gives $0\le q^n\le 1/(1+n(1-q))\to0$. For each $\eta>0$, A2(b) makes $(1-q)\eta/2$ positive. By A9 the set of tail indices in Step 4 is nonempty and therefore has a least element $j$ in $\mathbb N_0$. This same $j$ works for every $n\ge0$. The triple $(j,n,(1-q)\eta/2)$ meets A8(a) and the tail bound gives A8(b). Apply (a), then choose $m$ so that $q^n d(x_j,p)<\eta/2$ for all $n\ge m$. Taking $l=j+m$ proves (b). No premise from (a) is inherited.
 
 ### variation [checked]
 

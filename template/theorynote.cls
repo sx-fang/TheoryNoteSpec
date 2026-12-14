@@ -82,7 +82,7 @@
   \addtocontents{toc}{\protect\TNcontents{#1}{#3}}%
   {\large\bfseries\color{noterule}#2\par}\nobreak}
 \newcommand{\MainStatements}{%
-  \clearpage
+  \par\addvspace{1.15em}\Needspace{10\baselineskip}%
   % Keep the front matter compact. Allow clearance for tall indices in
   % adjacent rows throughout the statements and proofs.
   \linespread{1.08}\selectfont
@@ -96,7 +96,7 @@
   \TNstart{main}{Main statements}{Main statements \TNmainrange\space with assumptions and definitions}}
 \newcommand{\TNstopshort}{\ifdefined\StatementsOnly\expandafter\enddocument\fi}
 \newcommand{\SupplementaryResults}{%
-  \TNclose\TNstopshort\par\addvspace{1.15em}\Needspace{8\baselineskip}%
+  \TNclose\TNstopshort\par\addvspace{1.15em}\Needspace{9.5\baselineskip}%
   \TNstart{extra}{Supplementary results}{Supplementary results}}
 \newcommand{\Proofs}{%
   \TNclose\TNstopshort\clearpage
@@ -144,16 +144,52 @@
 \newcommand{\TNrows}[1]{\begin{lgathered}[\TNanchor]#1\end{lgathered}}
 \newcommand{\TNaligned}[1]{\begin{aligned}[c]#1\end{aligned}}
 \newcommand{\FormulaRows}[1]{\TNpunct\TNrows{#1}}
+\newcommand{\TNinnerrows}[1]{\begin{lgathered}[t]#1\end{lgathered}}
+\newlength{\TNpartwidth}
+\newcommand{\TNparttarget}[1]{}
+\newcommand{\TNsubrow}[3]{%
+  \makebox[\TNpartwidth][l]{\TNparttarget{#1}(#1)}%
+  \TNfinish\TNinnerrows{#2}{#3}}
 \newcommand{\TNdisplay}[1]{\def\TNanchor{c}\TNmath{#1}}
 \ExplSyntaxOn
 \tl_new:N \l__tn_math_tl
+\tl_new:N \l__tn_rows_tl
+\seq_new:N \l__tn_parts_seq
+% Measure only the markers. Typeset each body once, including its targets.
+\cs_new_protected:Npn \FormulaPart #1#2
+  {
+    \settowidth{\TNmeasure}{(#1)\enspace}
+    \dim_set:Nn \TNpartwidth { \dim_max:nn {\TNpartwidth}{\TNmeasure} }
+    \seq_put_right:Nn \l__tn_parts_seq { {#1}{#2} }
+  }
+\cs_new_protected:Npn \FormulaParts #1#2
+  {
+    \group_begin:
+    \dim_zero:N \TNpartwidth
+    \seq_clear:N \l__tn_parts_seq
+    #2
+    \tl_clear:N \l__tn_rows_tl
+    \tl_if_blank:nF {#1} { \tl_put_right:Nn \l__tn_rows_tl {#1\\} }
+    \seq_map_indexed_inline:Nn \l__tn_parts_seq
+      {
+        \tl_put_right:Nn \l__tn_rows_tl { \TNsubrow ##2 }
+        \int_compare:nNnTF {##1} < { \seq_count:N \l__tn_parts_seq }
+          { \tl_put_right:Nn \l__tn_rows_tl { {,}\ClauseBreak } }
+          { \tl_put_right:Nn \l__tn_rows_tl { {.} } }
+      }
+    \exp_args:NV \TNrows \l__tn_rows_tl
+    \group_end:
+  }
 \cs_new_protected:Npn \TNmath #1 { \TNpunct \use:n {#1} }
 % Finish the token list before TeX starts reading alignment cells.
-\cs_new_protected:Npn \TNpunct #1#2
+\cs_new_protected:Npn \TNpunct #1#2 { \TNfinish #1 {#2} {.} }
+\cs_new_protected:Npn \TNfinish #1#2#3
   {
     \tl_set:Nn \l__tn_math_tl {#2}
     \tl_trim_spaces:N \l__tn_math_tl
-    \tl_if_head_eq_meaning:VNF \l__tn_math_tl \FormulaRows
+    \bool_if:nF
+      { \tl_if_head_eq_meaning_p:VN \l__tn_math_tl \FormulaRows ||
+        \tl_if_head_eq_meaning_p:VN \l__tn_math_tl \FormulaParts }
       {
         % A final cases has no right delimiter. Put the stop inside its
         % last branch. Leave matrices and nonterminal cases intact.
@@ -161,9 +197,9 @@
         \tl_if_eq:NnTF \l_tmpa_tl { \end{cases} }
           {
             \tl_set:Nx \l__tn_math_tl { \tl_range:Nnn \l__tn_math_tl {1} {-3} }
-            \tl_put_right:Nn \l__tn_math_tl { . \end{cases} }
+            \tl_put_right:Nn \l__tn_math_tl { #3 \end{cases} }
           }
-          { \tl_put_right:Nn \l__tn_math_tl { . } }
+          { \tl_put_right:Nn \l__tn_math_tl { #3 } }
       }
     \exp_args:NV #1 \l__tn_math_tl
   }
@@ -178,15 +214,21 @@
   \TNnumber{A}{#2}{#1}\setcounter{parententry}{\value{logicentry}}\setcounter{condition}{0}%
   \TNentry{\thelogicentry}\textbf{Assumption (#1)}\par\nobreak
 }{\end{tcolorbox}}
-\newcommand{\Suppose}[2]{%
+\newcommand{\Introduce}[2]{\TNpremiseentry{#1}{Introduce}{#2}}
+\newcommand{\Suppose}[2]{\TNpremiseentry{#1}{Suppose}{#2}}
+\newcommand{\TNpremiseentry}[3]{%
   \ifx\TNgroup\@empty
     \TNnumber{A}{#1}{}\TNentry{\thelogicentry}%
   \else
     \ifdefstring{\TNgroup}{#1}{\TNentry{}}{%
       \refstepcounter{condition}\TNlabel{#1}{\TNname}\TNwiden{\thecondition}\TNentry{\thecondition}}%
   \fi
-  \TNword{Suppose}{#2}}
-\newcommand{\Define}[2]{\TNnumber{D}{#1}{}\TNentry{\thelogicentry}\TNword{Define}{#2}}
+  \TNword{#2}{#3}}
+\newcommand{\Define}[2]{%
+  \TNnumber{D}{#1}{}\begingroup\TNentry{\thelogicentry}%
+  \renewcommand{\TNparttarget}[1]{\phantomsection
+    \edef\@currentlabel{\thelogicentry(##1)}\TNlabel{#1:##1}{}}%
+  \TNword{Define}{#2}\endgroup}
 \newcommand{\EntryRef}[1]{\hyperref[tn:#1]{\ref*{tn:#1}}}
 \newcommand{\TNnamed}[1]{%
   \edef\TNtemp{\getrefbykeydefault{tn:#1}{name}{}}%

@@ -16,15 +16,17 @@ $$
 
 Neither completeness nor compactness is needed. The fixed point is supplied separately in A4. The example uses [Jiří Lebl, *Basic Analysis I*, Definition 7.1.1](https://www.jirka.org/ra/html/sec_metric.html#sec_metric-6), [version 6.3, p. 255](https://www.jirka.org/ra/realanal.pdf#page=255). Lebl gives a real-valued function with a nonnegativity axiom. Writing the codomain above incorporates that axiom.
 
-For a note with no external references, remove the example's `Sources of definitions` heading, table and `\Book` entry. Keep the guide intact and replace the `\Suppose{space}` line inside A1 with the following declaration. It introduces the same two symbols, so the manifest stays the same.
+For a note with no external references, remove the example's `Sources of definitions` heading, table and `\Book` entry. Keep the guide intact. Replace the `\Introduce{space}` line inside A1 with the following two entries. The first declares the data and the second states the metric axioms.
 
 ```tex
-\Suppose{space}{d \colon X \times X \to [0, \infty),\quad
-  \forall x, y, z \in X \colon
+\Introduce{carrier}{X\ \text{is a set},\quad d \colon X \times X \to [0, \infty)}
+\Suppose{axioms}{\forall x, y, z \in X \colon
   (d(x, y) = 0 \Longleftrightarrow x = y) \land
   d(x, y) = d(y, x) \land
   d(x, z) \le d(x, y) + d(y, z)}
 ```
+
+Keep `space` as the group key and in printed references. In the manifest, replace its sole member with `["carrier", "axioms"]`. Rename the old entry to `carrier` and insert `"axioms": {"introduces": [], "needs": ["carrier"]}` next. Use `carrier` for direct dependencies on $X,d$ and expand `space` to both members in every clause's `premises`. The proof still uses all metric axioms.
 
 ## When a constant matters
 

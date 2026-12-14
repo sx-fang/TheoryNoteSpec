@@ -20,12 +20,14 @@ HOME = Path(__file__).resolve().parent
 CLASS = r"\documentclass{theorynote}"
 RESULTS = {"theorem", "corollary", "lemma", "proposition", "counterexample"}
 TITLES = {"section", "subsection", "subsubsection"}
+PREMISE_ROLES = {"Introduce", "Suppose"}
+ENTRY_ROLES = PREMISE_ROLES | {"Define"}
 ARGS = {
     "section": 1, "subsection": 1, "subsubsection": 1, "Source": 7, "Book": 2,
-    "Suppose": 2, "Define": 2, "Premises": 1, "Conclusion": 1, "Then": 1,
+    "Introduce": 2, "Suppose": 2, "Define": 2, "Premises": 1, "Conclusion": 1, "Then": 1,
     "ResultPart": 1, "SupplementaryResults": 0, "Proofs": 0, "MainProofs": 0,
     "SupplementaryProofs": 0, "ProofPart": 1, "Step": 0, "ProofLine": 2,
-    "ProofDisplay": 1, "ProofAligned": 1,
+    "ProofDisplay": 1, "ProofAligned": 1, "FormulaPart": 2,
 }
 PROOF_LINES = {"ProofDisplay", "ProofAligned", "ProofLine"}
 KEY = r"[A-Za-z][A-Za-z0-9_-]*"
@@ -44,9 +46,11 @@ REF_VALUE = r"(?:[^{}]|\\\^\{[A-Za-z]\})*"
 REF = re.compile(r"\\(EntryRef|ResultRef|PartRef|StepRef|EqRef|Basis)"
                  r"((?:\{" + REF_VALUE + r"\}){1,3})")
 TERM = re.compile(r"\\Term\{("+KEY+r")\}\{([^{}]+)\}")
-BINDER = re.compile(r"\\(?:forall|exists)!?\s*("+ATOM+r"(?:\s*,\s*"+ATOM+r")*)\s*\\in\b")
+NAMES = ATOM + r"(?:\s*,\s*" + ATOM + r")*"
+VARIABLES = r"(" + NAMES + r"|\(\s*" + NAMES + r"\s*\))"
+BINDER = re.compile(r"\\(?:forall|exists)\b!?\s*" + VARIABLES + r"\s*\\(?:in|subseteq)\b")
 INDEX = re.compile(r"\\(?:lim|limsup|liminf|sum|prod|sup|inf|min|max|bigcap|bigcup)_\{"
-                   r"\s*("+ATOM+r")\s*(?:\\(?:to|in|ge|le)\b|[=<>])")
+                   r"\s*("+NAMES+r")\s*(?:\\(?:to|in|ge|le)\b|[=<>])")
 
 
 def require(condition, message):
@@ -65,7 +69,7 @@ def key(name):
 
 def title(text):
     require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ,'-]{0,99}", text), f"check title {text!r}")
-    require(not re.search(r"\b(?:if|then|suppose|assume|suitable|sufficiently|enough|"
+    require(not re.search(r"\b(?:if|then|introduce|suppose|assume|suitable|sufficiently|enough|"
                           r"as above|under the same assumptions|etc)\b", text, re.I),
             "do not put conditions or assertions in titles")
 
@@ -133,14 +137,46 @@ def entries_by(rows, field):
     return result
 
 
-def formula_body(expr, where, *, aligned=False):
+def formula_parts(expr, where, *, declaration=False):
+    """Turn explicit part boundaries into logical brackets, preserving one prefix."""
+    match = re.match(r"\\FormulaParts\b\s*", expr)
+    prefix, pos = argument(expr, match.end())
+    pos = re.compile(r"\s*").match(expr, pos).end()
+    parts, end = argument(expr, pos)
+    require(end == len(expr), f"{where}: FormulaParts must enclose the whole formula")
+    if prefix:
+        prefix = formula_body(prefix, where)
+        require(BINDER.match(prefix) and prefix.endswith(r"\colon"),
+                f"{where}: expected a shared quantifier prefix ending in a colon")
+        for token in list(logical_groups(prefix))[-1][3]:
+            require(not declaration or token[0] != r"\exists",
+                    f"{where}: an existence claim belongs in Suppose")
+            if token[0] == r"\colon" and token.end() < len(prefix):
+                tail = re.sub(r"^(?:\s|\\(?:quad\b|qquad\b|[ ,;:!]))+", "", prefix[token.end():])
+                require(BINDER.match(tail), f"{where}: only quantifiers may precede the parts")
+    bodies = {}
+    for call in parse(parts):
+        require(call.name == "FormulaPart", f"{where}: expected FormulaPart")
+        letter, body = call.args
+        require(letter == chr(97 + len(bodies)) and len(bodies) < 26,
+                f"{where}: use consecutive part letters from a")
+        require(not body.removesuffix(r"\end{cases}").rstrip().endswith((",", ";")),
+                f"{where}: the class separates the parts")
+        # A delimiter in one part cannot be closed by a sibling's delimiter.
+        list(logical_groups(body))
+        bodies[letter] = formula_body(body, where, part=True)
+    require(len(bodies) >= 2, f"{where}: use at least two formula parts")
+    return prefix + " " + " ".join(f"[{body}]" for body in bodies.values()), bodies
+
+
+def formula_body(expr, where, *, aligned=False, part=False):
     """Check outer rows without treating matrix or cases cells as separate claims."""
     wrapper = re.match(r"\\FormulaRows\b\s*", expr)
     if wrapper:
-        require(not aligned, f"{where}: ProofAligned already supplies its rows")
+        require(not (aligned or part), f"{where}: the surrounding command already supplies rows")
         expr, end = argument(expr, wrapper.end())
         require(end == len(wrapper.string), f"{where}: FormulaRows must enclose the entire formula")
-    require(not re.search(r"\\FormulaRows\b", expr), f"{where}: misplaced or nested FormulaRows")
+    require(not re.search(r"\\Formula(?:Rows|Parts?)\b", expr), f"{where}: misplaced formula wrapper")
 
     # The class inserts one stop, inside the last branch of a terminal cases.
     final = expr.removesuffix(r"\end{cases}").rstrip()
@@ -159,7 +195,8 @@ def formula_body(expr, where, *, aligned=False):
             require(aligned, f"{where}: only ProofAligned takes alignment marks")
         elif token[0] == r"\ClauseBreak" or (not stack and token[0] == r"\\"):
             require(not stack, f"{where}: ClauseBreak belongs between outer rows")
-            require(wrapper or aligned, f"{where}: use FormulaRows for a multiline formula")
+            require(not part or token[0] != r"\ClauseBreak", f"{where}: use ordinary breaks within a part")
+            require(wrapper or aligned or part, f"{where}: use FormulaRows for a multiline formula")
             require(expr[start:token.start()].replace("&", "").strip(), f"{where}: empty row")
             require(not expr[token.end():].lstrip().startswith(("[", "*")), f"{where}: custom row spacing")
             start = token.end()
@@ -170,28 +207,130 @@ def formula_body(expr, where, *, aligned=False):
     return re.sub(r"\\ClauseBreak\b", " ", expr)
 
 
-def math_symbols(expr, strict):
+OPEN = {"(": ")", "[": "]", r"\{": r"\}", r"\lbrace": r"\rbrace"}
+QUANTIFIERS = {r"\forall", r"\exists"}
+CONNECTIVES = {r"\land", r"\lor", r"\wedge", r"\vee", r"\implies", r"\iff",
+               r"\Longrightarrow", r"\Rightarrow", r"\Longleftarrow", r"\Longleftrightarrow"}
+SET_HEAD = re.compile(r"\s*" + VARIABLES + r"\s*\\(?:in|subseteq|colon)\b")
+
+
+def logical_groups(expr):
+    """Yield each visible group with just its own tokens. TeX braces are invisible."""
+    stack = [("", 0, [])]
+    for token in re.finditer(r"\\[A-Za-z]+|\\.|[][(),|=<>]", expr):
+        mark = token[0]
+        if mark in OPEN:
+            stack.append((mark, token.end(), []))
+        elif mark in OPEN.values():
+            require(len(stack) > 1, f"unmatched delimiter {mark}")
+            opening, start, inside = stack.pop()
+            # The brackets of a half-open interval can have different shapes.
+            interval = (opening in "([" and mark in ")]" and
+                        any(t[0] == "," for t in inside) and
+                        not any(t[0] in QUANTIFIERS for t in inside))
+            require(OPEN[opening] == mark or interval, "mismatched logical delimiters")
+            yield opening, start, token.start(), inside
+        else:
+            stack[-1][2].append(token)
+    require(len(stack) == 1, "unclosed logical delimiter")
+    yield "", 0, len(expr), stack[0][2]
+
+
+def binding_ranges(expr, strict):
+    """A binder covers its declaration and body, excluding its own domain."""
+    bound = {}
+
+    def bind(head, start, stop):
+        for symbol in re.findall(ATOM, head[1]):
+            bound.setdefault(symbol, []).extend([(head.start(), head.end()), (start, stop)])
+
+    for opening, start, end, tokens in logical_groups(expr):
+        if opening in {r"\{", r"\lbrace"}:
+            bar = next((t for t in tokens if t[0] in {r"\mid", "|"}), None)
+            if bar:
+                # Both a predicate set and the image of a set bind a local name.
+                if head := SET_HEAD.match(expr, start, bar.start()):
+                    bind(head, bar.end(), end)
+                elif head := SET_HEAD.match(expr, bar.end(), end):
+                    bind(head, start, bar.start())
+        for i, token in enumerate(tokens):
+            if index := INDEX.match(expr, token.start(), end):
+                bind(index, index.end(), end)
+            if token[0] not in QUANTIFIERS:
+                continue
+            head = BINDER.match(expr, token.start(), end)
+            if not head:
+                require(not strict, f"use an explicit quantified domain: {expr[token.start():end][:80]}")
+                continue
+            # A later variable's domain may depend on a preceding variable in
+            # the same prefix. A colon inside a nested group cannot close it.
+            split = next((t for t in tokens[i+1:] if t[0] in QUANTIFIERS | CONNECTIVES | {r"\colon"}), None)
+            if not split or split[0] in CONNECTIVES:
+                require(not strict, "quantifier needs a domain and a colon in its own group")
+                continue
+            domain = expr[head.end():split.start()].strip()
+            if split[0] in QUANTIFIERS:
+                domain = domain.removesuffix(",").rstrip()
+            if strict:
+                require(domain and expr[split.end():end].strip(), "empty quantifier domain or body")
+                require(not re.match(r"\s*" + ATOM + r"\s*,", domain),
+                        "ambiguous restricted quantifier")
+            bind(head, split.start(), end)
+    return bound
+
+
+def declaration_heads(expr, where):
+    """Read typed subjects, excluding local indices and symbols in the type."""
+    expr = strip_layout(expr)
+    forbidden = CONNECTIVES | {"=", "<", ">", r"\exists", r"\le", r"\leq", r"\ge",
+                               r"\geq", r"\ne", r"\notin", r"\equiv", r"\approx", r"\neg"}
+    tokens = list(logical_groups(expr))[-1][3]
+    require(not any(t[0] in forbidden for t in tokens), f"{where}: move independent conditions to Suppose")
+    names = set()
+    pos = 0
+    while pos < len(expr):
+        if expr.startswith(r"\forall", pos):
+            colon = next((t for t in tokens if t.start() >= pos and t[0] == r"\colon"), None)
+            require(colon, f"{where}: missing index domain or colon")
+            pos = re.compile(r"\s*").match(expr, colon.end()).end()
+            continue
+        marker = next((t for t in tokens if t.start() >= pos and t[0] in
+                       {r"\in", r"\subseteq", r"\colon", r"\Term", r"\text"}), None)
+        require(marker, f"{where}: give each new object a type or domain")
+        subject = expr[pos:marker.start()].strip()
+        if re.fullmatch(VARIABLES, subject):
+            names.update(re.findall(ATOM, subject))
+        else:
+            # Indexed or parametrized families declare only the base symbol.
+            head = re.match(ATOM + r"(?=\s*[_^(])", subject)
+            require(head, f"{where}: expected a declaration subject")
+            names.add(head[0])
+        comma = next((t for t in tokens if t.start() >= marker.end() and t[0] == ","), None)
+        domain = expr[marker.end():comma.start() if comma else len(expr)].strip()
+        require(domain and (marker[0] != r"\colon" or r"\to" in domain),
+                f"{where}: missing type or codomain")
+        if not comma:
+            break
+        pos = re.compile(r"\s*").match(expr, comma.end()).end()
+        require(pos < len(expr), f"{where}: missing declaration after comma")
+    require(names, f"{where}: empty declaration")
+    return names
+
+
+def strip_layout(expr):
+    return re.sub(r"\\(?:quad|qquad|ClauseBreak)\b|\\[\\ ,;:!]|&", " ", expr).strip()
+
+
+def math_symbols(expr, strict, *, rhs_only=False):
     """Check the supported binders and return free symbol heads, including indices."""
     require(expr.strip(), "empty formula")
     expr = re.sub(r"\\mathrm\{([a-zA-Z]+)\}",
                   lambda m: " " if m[1] in INDICES or len(m[1]) == 1 else m[0], expr)
     expr = re.sub(r"\\operatorname\{(?:rank|span|pen|tr|diag|supp)\}", " ", expr)
     expr = re.sub(r"\\(?:begin|end)\{(?:cases|pmatrix|bmatrix)\}", " ", expr)
-    bound = {}
-    for m in BINDER.finditer(expr):
-        for symbol in re.findall(ATOM, m[1]):
-            bound.setdefault(symbol, m.start())
-    for m in INDEX.finditer(expr):
-        bound.setdefault(m[1], m.start())
-    if strict:
-        require(len(list(BINDER.finditer(expr))) == len(re.findall(r"\\(?:forall|exists)\b", expr)),
-                f"use an explicit quantified domain: {expr[:80]}")
-        for quantifier in BINDER.finditer(expr):
-            tail = expr[quantifier.end():]
-            require(r"\colon" in tail, "quantifier needs a domain and a colon")
-            domain = tail.split(r"\colon", 1)[0]
-            require(not re.match(r"\s*"+ATOM+r"\s*,\s*(?!\s*\\(?:forall|exists)\b)\S", domain),
-                    "ambiguous restricted quantifier")
+    expr = strip_layout(expr)
+    bound = binding_ranges(expr, strict)
+    first = expr.index(":=") + 2 if rhs_only else 0
     free = set()
     for m in re.finditer(r"\\[^A-Za-z]|\\math(?:bb|cal|scr|sf|frak)\{[A-Za-z]\}|"
                          r"\\[A-Za-z]+|[A-Za-z]+|[^\x00-\x7F]", expr):
@@ -205,7 +344,8 @@ def math_symbols(expr, strict):
             require(tok[1:] in GREEK or "{" in tok, f"unregistered math command {tok}")
         else:
             require(tok.isascii() and len(tok) == 1, f"unregistered text {tok!r} in formula")
-        if tok not in PRIMITIVES and bound.get(tok, len(expr)) > m.start():
+        if (m.start() >= first and tok not in PRIMITIVES and
+                not any(a <= m.start() < b for a, b in bound.get(tok, ()))):
             free.add(tok)
     return free
 
@@ -277,19 +417,33 @@ class Audit:
         require(all(book in self.book_keys for _, _, book in self.sources.values()),
                 "missing bibliography entry")
 
-    def term(self, match, at):
+    def term(self, match, at, role):
         tag, phrase = match.groups()
         require(tag in self.sources, f"unknown term {tag}")
         term, first, _ = self.sources[tag]
-        forms = ({"is "+term, "are "+term} if term == "Borel measurable" else
+        property_only = term == "Borel measurable"
+        require(role != "Introduce" or not property_only, f"{at}: put the property in Suppose")
+        forms = ({"is "+term, "are "+term} if property_only else
                  {"is " + ("an " if term[0] in "aeiou" else "a ") + term, "are "+term+"s"})
         require(phrase.replace(r"\(\sigma\)", "σ") in forms, f"mismatched predicate for {tag}")
         require(self.term_use.setdefault(tag, at) == first, f"wrong first use: {tag}")
         return " "
 
     def formula(self, expr, where, role, active=None, *, aligned=False):
-        expr = formula_body(expr, where, aligned=aligned)
-        expr = TERM.sub(lambda m: self.term(m, where), expr)
+        parts = {}
+        if re.match(r"\\FormulaParts\b", expr):
+            require(not aligned, f"{where}: ProofAligned already supplies its rows")
+            expr, parts = formula_parts(expr, where, declaration=role == "Introduce")
+            if role == "Define" and not self.proof:
+                for letter, body in parts.items():
+                    require(":=" in body, f"{where}({letter}): expected a definition")
+                    self.labels[where + ":" + letter] = (self.labels[where][0] + f"({letter})", "")
+        else:
+            expr = formula_body(expr, where, aligned=aligned)
+        if role == "Introduce":
+            subjects = set().union(*(declaration_heads(body, where) for body in (parts.values() or [expr])))
+            expr = expr.replace(r"\text{is a set}", " ")
+        expr = TERM.sub(lambda m: self.term(m, where, role), expr)
         require((":=" in expr) == (role == "Define"), f"{where}: check definition vs assertion")
         if self.proof:
             ref_only = REF.fullmatch(expr)
@@ -312,13 +466,18 @@ class Audit:
             record = self.manifest["entries"][where]
             new = record["introduces"]
             require(len(new) == len(set(new)) and set(new) <= free, f"{where}: check introduced symbols")
+            if role == "Introduce":
+                require(set(new) == subjects, f"{where}: Introduce must declare exactly the new data")
+            if role == "Suppose":
+                require(not new, f"{where}: declare free data with Introduce before Suppose")
             for sym in new:
                 require(sym not in self.symbols, f"{where}: redefinition of {sym}")
             if role == "Define":
                 require(new, f"{where}: a definition must introduce a symbol")
-                for sym in new:
-                    require(sym not in math_symbols(expr.split(":=", 1)[-1], False)
-                            or expr.count(":=") > 1, f"{where}: check recursive definition of {sym}")
+                if expr.count(":=") == 1:
+                    rhs = math_symbols(expr, False, rhs_only=True)
+                    for sym in new:
+                        require(sym not in rhs, f"{where}: check recursive definition of {sym}")
             free -= set(new)
             needs = record["needs"]
             require(len(needs) == len(set(needs)) and set(needs) <= self.conditions.keys(),
@@ -327,7 +486,7 @@ class Audit:
                     f"{where}: undeclared or missing dependency {sorted(free - self.symbols.keys())}")
             self.symbols.update(dict.fromkeys(new, where))
             self.conditions[where] = set().union(*(self.conditions[n] for n in needs))
-            if role == "Suppose":
+            if role in PREMISE_ROLES:
                 self.conditions[where].add(where)
         else:
             require(free <= self.symbols.keys(), f"{where}: undeclared {sorted(free-self.symbols.keys())}")
@@ -343,7 +502,7 @@ class Audit:
         self.order[name] = len(self.entries)
         if self.group:
             self.group_items.append(name)
-        if self.group and kind == "Suppose":
+        if self.group and kind in PREMISE_ROLES:
             self.members.append(name)
             if name != self.group:
                 suffix = chr(96+len(self.members))
@@ -351,7 +510,7 @@ class Audit:
                 self.labels[name] = (base + f"({suffix})", group_title)
         else:
             self.number += 1
-            self.labels[name] = (("A" if kind == "Suppose" else "D") + str(self.number), "")
+            self.labels[name] = (("A" if kind in PREMISE_ROLES else "D") + str(self.number), "")
         self.formula(expr, name, kind)
 
     def open_group(self, label, group):
@@ -385,7 +544,7 @@ class Audit:
             if k in self.groups:
                 members = self.groups[k]["members"]
             else:
-                require(self.entries.get(k) == "Suppose", f"{clause}: not a prior A: {k}")
+                require(self.entries.get(k) in PREMISE_ROLES, f"{clause}: not a prior A: {k}")
                 members = [k]
             expanded.extend(members)
             positions.append(self.order[members[0]])
@@ -418,7 +577,7 @@ class Audit:
             if n == "end:assumption":
                 self.close_group()
             else:
-                require(n in {"Suppose", "Define"}, "illegal item or nested frame inside an assumption")
+                require(n in ENTRY_ROLES, "illegal item or nested frame inside an assumption")
                 self.declare(c)
         elif self.result:
             if n == "ResultPart":
@@ -437,7 +596,7 @@ class Audit:
                 self.result = self.part = None
         elif n in TITLES:
             title(args[0])
-        elif n in {"Suppose", "Define"}:
+        elif n in ENTRY_ROLES:
             self.declare(c)
         elif n == "begin:assumption":
             self.open_group(*args)
@@ -466,9 +625,10 @@ class Audit:
             self.uses[k] = self.uses.get(k, 0)+1
         elif kind == "EntryRef":
             require(k in self.labels, f"undefined A/D reference: {k}")
+            k = k.partition(":")[0]  # A definition part has its parent's prerequisites.
             active = set(self.clauses[here]["premises"])
             for item in self.groups.get(k, {"members":[k]})["members"]:
-                if self.entries[item] == "Suppose":
+                if self.entries[item] in PREMISE_ROLES:
                     require(item in active, f"{here}: premise from another part: {item}")
                 elif self.manifest is not None:
                     require(self.conditions[item] <= active, f"{here}: unmet conditions of {item}")
@@ -515,7 +675,7 @@ class Audit:
                 self.proofs[self.proof].append(name)
             self.proof_rows += 1
             role = args[0] if n == "ProofLine" else "Then"
-            require(role in {"Then","Suppose","Define","Case"}, "unregistered proof role")
+            require(role in ENTRY_ROLES | {"Then", "Case"}, "unregistered proof role")
             require(re.fullmatch(r"[\s,]*", REF.sub(self.reference, c.option)), "unregistered justification")
             self.formula(args[-1], name, role, aligned=n == "ProofAligned")
 

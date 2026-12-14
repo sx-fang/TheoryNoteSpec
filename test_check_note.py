@@ -6,7 +6,7 @@ import re
 import unittest
 from unittest.mock import patch
 
-from check_note import audit_note, standalone
+from check_note import audit_note, declaration_heads, formula_body, formula_parts, math_symbols, standalone
 from check_premises import check_rows
 from check_proof_language import approved_terms, check_proofs, table
 from check_reading_guide import check_guide, template
@@ -31,13 +31,16 @@ class TemplateChecks(unittest.TestCase):
 
     def test_normal(self):
         note = audit_note(TEX, DATA)
-        self.assertEqual(note.labels["rate"], ("A2(b)", "Contractive map"))
+        self.assertEqual(note.labels["factor"], ("A2(b)", "Contractive map"))
+        self.assertEqual(note.labels["rate"], ("A2(c)", "Contractive map"))
         self.assertEqual(note.labels["residual"], ("D3", ""))
         self.assertEqual(check_proofs(TEX)["proofs"], 3)
         rows = check_rows(TEX, DATA)
-        self.assertEqual(rows["iteration:b"], ["space", "self", "rate", "fixed", "path", "vanishing"])
+        self.assertEqual(rows["iteration:b"], ["space", "self", "factor", "rate", "point",
+                                              "invariance", "path", "vanishing"])
         self.assertIn("iteration:a", note.deps["iteration:b"])
-        self.assertNotIn("window", rows["iteration:b"])
+        self.assertNotIn("interval", rows["iteration:b"])
+        self.assertNotIn("bound", rows["iteration:b"])
         self.assertNotIn("rate", rows["variation"])
         self.assertEqual(audit_note(TEX.replace("Local error bounds", "Iteration errors"), DATA).clauses,
                          note.clauses)
@@ -57,18 +60,90 @@ class TemplateChecks(unittest.TestCase):
             (book, ""),
         ])
 
+    def test_declarations_and_hypotheses_share_a_numbers(self):
+        note = audit_note(TEX, DATA)
+        self.assertEqual(note.labels["point"], ("A4(a)", "Fixed point"))
+        self.assertEqual(note.labels["invariance"], ("A4(b)", "Fixed point"))
+        self.assertEqual(note.labels["path"], ("A6", ""))
+        self.assertEqual(note.labels["vanishing"], ("A9", ""))
+        self.assertEqual(note.conditions["point"], {"space", "point"})
+        self.assertEqual(note.conditions["invariance"], {"space", "self", "point", "invariance"})
+        self.assertEqual(note.conditions["rate"], {"space", "self", "factor", "rate"})
+        self.assertNotIn("i", note.symbols)
+        self.assertNotIn("j", note.symbols)
+        self.assertNotIn(r"\eta", note.symbols)
+        # Local witnesses in a hypothesis never become given data.
+        extra = TEX.replace("T(p) = p", r"\exists u \in \{p\} \colon T(u) = p")
+        self.assertNotIn("u", audit_note(extra, DATA).symbols)
+        with self.assertRaisesRegex(ValueError, "undeclared"):
+            audit_note(extra.replace(r"d(x, p) \le \frac", r"d(x, u) \le \frac"), DATA)
+        self.reject([
+            (r"\Introduce{point}", r"\Suppose{point}"),
+            (r"\Introduce{path}", r"\Suppose{path}"),
+            (r"\Suppose{invariance}", r"\Introduce{invariance}"),
+            (r"\Introduce{point}{p \in X}", r"\Introduce{point}{T(p) \in X}"),
+            (r"\Introduce{point}{p \in X}", r"\Introduce{point}{p \in X,\quad T(p) = p}"),
+            (r"\Introduce{factor}{q \in [0, 1)}", r"\Introduce{factor}{q \in [0, 1),\quad q > 0}"),
+            (r"\Introduce{self}{T \colon X \to X}", r"\Introduce{self}{T \colon X}"),
+            (r"\ProofLine{Introduce}", r"\Introduce{parameter}"),
+            (r"\EntryRef{vanishing}", r"\EntryRef{interval}"),
+        ])
+
+    def test_declaration_subjects_and_types(self):
+        for expr, expected in [
+            (r"f\colon X\to Y", {"f"}),
+            (r"d\in N,\quad U\subseteq R^{d}", {"d", "U"}),
+            (r"\forall l\in M\ \forall n\in I\colon A_{n}^{l}\colon X\to 2^{U}", {"A"}),
+            (r"\forall l\in M\colon U(l)\subseteq V", {"U"}),
+            (r"(X,d)\ \Term{metric}{is a metric space}", {"X", "d"}),
+            (r"k,N\in I,\\\varepsilon\in[0,1)", {"k","N",r"\varepsilon"}),
+        ]:
+            with self.subTest(expr=expr):
+                self.assertEqual(declaration_heads(expr, "example"), expected)
+        for expr in [r"p", r"\exists p\in X\colon T(p)=p", r"\forall i\in I\colon x_i",
+                     r"p\in X,\quad T(p)=p", r"x\in X \land P(x)", r"x\in "]:
+            with self.subTest(expr=expr), self.assertRaises(ValueError):
+                declaration_heads(expr, "example")
+
+    def test_shared_index_in_an_input_family(self):
+        original = r"\forall i \in \mathbb{N}_{0} \colon x_{i} \in X"
+        families = (r"\FormulaParts{\forall i\in\mathbb{N}_{0}\colon}{"
+                    r"\FormulaPart{a}{x_i\in X}\FormulaPart{b}{z_i\in X}}")
+        data = copy.deepcopy(DATA)
+        data["entries"]["path"]["introduces"].append("z")
+        note = audit_note(TEX.replace(original, families), data)
+        self.assertEqual(note.symbols["z"], "path")
+        for bad in [families.replace(r"\forall", r"\exists"), families.replace("z_i", "z_j")]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                audit_note(TEX.replace(original, bad), data)
+
     def formula_example(self):
         axioms = re.findall(r"```tex\n(.*?)\n```", GUIDE, re.S)[0]
         front = TEX.split(r"\section*{Sources of definitions}", 1)[0]
         body = TEX[TEX.index(r"\MainStatements"):]
-        line = next(s for s in body.splitlines() if r"\Suppose{space}" in s)
+        line = next(s for s in body.splitlines() if r"\Introduce{space}" in s)
         return front + body.replace(line, "  " + axioms, 1)
 
+    def axiom_manifest(self):
+        data = copy.deepcopy(DATA)
+        members = ["carrier", "axioms"]
+        data["groups"][0]["members"] = members
+        entries = data["entries"]
+        data["entries"] = {"carrier": entries.pop("space"),
+                           "axioms": {"introduces": [], "needs": ["carrier"]}, **entries}
+        for entry in entries.values():
+            entry["needs"] = ["carrier" if key == "space" else key for key in entry["needs"]]
+        for clause in data["clauses"]:
+            clause["premises"][:1] = members
+        return data
+
     def test_explicit_axioms_without_a_bibliography(self):
-        note = audit_note(self.formula_example(), DATA)
+        note = audit_note(self.formula_example(), self.axiom_manifest())
         self.assertFalse(note.sources)
         self.assertFalse(note.book_keys)
-        self.assertEqual(note.clauses, audit_note(TEX, DATA).clauses)
+        self.assertEqual(note.labels["axioms"][0], "A1(b)")
+        for clause in DATA["clauses"]:
+            self.assertEqual(note.clauses[clause["name"]]["references"], clause["references"])
 
     def test_proof_source_without_named_definitions(self):
         book = re.findall(r"```tex\n(.*?)\n```", GUIDE, re.S)[1]
@@ -77,11 +152,11 @@ class TemplateChecks(unittest.TestCase):
         # Only the syntax and the source key are under test here.
         tex = self.formula_example().replace(r"\MainStatements", book + "\n" + r"\MainStatements")
         tex = tex.replace(r"\ProofLine[", r"\ProofLine[" + basis + ", ", 1)
-        self.assertEqual(audit_note(tex, DATA).uses["Berry--Esseen"], 1)
+        self.assertEqual(audit_note(tex, self.axiom_manifest()).uses["Berry--Esseen"], 1)
         for bad in [tex.replace("Cor. 1", "Thm. 15.51"), tex.replace(book, ""),
                     tex.replace("page=3", "page=4")]:
             with self.assertRaises(ValueError):
-                audit_note(bad, DATA)
+                audit_note(bad, self.axiom_manifest())
 
     def test_registered_results_in_both_citation_formats(self):
         # Synthetic citations exercise the grammar, not mathematical applicability.
@@ -93,13 +168,13 @@ class TemplateChecks(unittest.TestCase):
                 basis = rf"\Basis{{{name}}}{{{source}}}{{{loc}}}"
                 tex = self.formula_example().replace(r"\MainStatements", book + "\n" + r"\MainStatements")
                 tex = tex.replace(r"\ProofLine[", r"\ProofLine[" + basis + ", ", 1)
-                self.assertEqual(audit_note(tex, DATA).uses, {name: 1})
+                self.assertEqual(audit_note(tex, self.axiom_manifest()).uses, {name: 1})
                 legacy = (r"\section{Proofs}\begin{proof}\textbf{Then} \textit{" + name +
                           "} [" + source + ", " + loc.replace(". ", ".~") +
                           r"] \(1 = 1\).\end{proof}\end{document}")
                 self.assertEqual(check_proofs(legacy)["standard_results"], {name: 1})
                 with self.assertRaises(ValueError):
-                    audit_note(tex.replace(basis, basis.replace(name, name + r"\emph{x}")), DATA)
+                    audit_note(tex.replace(basis, basis.replace(name, name + r"\emph{x}")), self.axiom_manifest())
 
     def test_english_status_in_both_checkers(self):
         accepted = approved_terms(ROOT)
@@ -138,7 +213,7 @@ class TemplateChecks(unittest.TestCase):
             (SECOND, SECOND + SECOND),
             (SECOND, ""),
             (SECOND, r"\Premises{vanishing}"),
-            (SECOND, r"\Premises{space,map,fixed,path,errors}"),
+            (SECOND, r"\Premises{space,self,rate,fixed,path,vanishing}"),
             (SECOND, r"\Premises{space,map,fixed,path,window}"),
             (SECOND, r"\Premises{space,map,fixed,path,window,vanishing}"),
             (SECOND, r"\Premises{space,map,fixed,path,defect,vanishing}"),
@@ -159,7 +234,7 @@ class TemplateChecks(unittest.TestCase):
         self.assertIn(rows, tex)
         self.assertIn(r"{Then}{\FormulaRows", tex)
         self.assertEqual(audit_note(tex, DATA).clauses, audit_note(TEX, DATA).clauses)
-        alternate = tex.replace(r"\ldots\},\\", r"\ldots\},\ClauseBreak")
+        alternate = tex.replace(rows, rows.replace(r"\\", r"\ClauseBreak "))
         self.assertIn(r"\ClauseBreak", alternate)
         self.assertEqual(audit_note(alternate, DATA).clauses, audit_note(tex, DATA).clauses)
         # A new row cannot borrow a condition from the other clause.
@@ -187,6 +262,86 @@ class TemplateChecks(unittest.TestCase):
             (r"{Then}{r(p) = 0}", r"{Then}{\begin{aligned}r(p)\\=0\end{aligned}}"),
             (r"\Conclusion[limit]{", r"\Conclusion[limit]{\FormulaRows{1\\2}"),
         ])
+
+    def test_local_scope_ends_at_the_matching_delimiter(self):
+        for left, right in [("[", "]"), ("(", ")"), (r"\left[", r"\right]")]:
+            expr = left + r"\forall x \in X \colon P(x)" + right + r" \land Q(x)"
+            with self.subTest(expr=expr):
+                self.assertEqual(math_symbols(expr, True), {"P", "Q", "X", "x"})
+        self.assertEqual(math_symbols(
+            r"\forall x\in X\colon [\exists y\in Y(x)\colon x=y]\land y=x", True),
+            {"X", "Y", "y"})
+        self.assertEqual(math_symbols(
+            r"[\forall x \in X \colon P(x)]\land[\forall x \in Y \colon Q(x)]", True),
+            {"P", "Q", "X", "Y"})
+        self.reject([(r"\forall x \in X \colon r(x)",
+                      r"[\forall x \in X \colon r(x)=0] \land r(x)")])
+
+    def test_layout_never_closes_a_quantifier(self):
+        for sep in [r"\land", r"\Longrightarrow", r",\quad", r",\\", r",\ClauseBreak "]:
+            with self.subTest(sep=sep):
+                body = r"\forall x\in X\colon P(x)" + sep + " Q(x)"
+                if "Break" in sep or r"\\" in sep:
+                    body = formula_body(r"\FormulaRows{" + body + "}", "example")
+                self.assertEqual(math_symbols(body, True), {"P", "Q", "X"})
+
+    def test_domains_and_sets(self):
+        cases = [
+            (r"\forall x\in X,\ \exists y\in Y(x)\colon R(x,y)", {"X","Y","R"}),
+            (r"\forall x\in X(x)\colon P(x)", {"x","X","P"}),
+            (r"\forall x\in \{y\in X\mid P(y)\}\colon Q(x,y)", {"X","P","Q","y"}),
+            (r"\{x\in X\mid \forall y\in Y\colon P(x,y)\}\subseteq Z(y)", {"X","Y","P","Z","y"}),
+            (r"\forall(n,z)\in I\colon \{\pi_n(z)\mid \pi\in U\}\subseteq A_n(z)", {"I","U","A"}),
+            (r"\exists C\subseteq M\colon C\ne\varnothing\land\{H(m)\mid m\in C\}\subseteq C",
+             {"M","H"}),
+            (r"\forall c\in V\colon[\forall p\in T\colon\sum_{i\in I}c_i p(i)=0]"
+             r"\Longrightarrow c=0", {"V","T","I"}),
+            (r"[\forall x\in [0,1)\colon P(x)]\land Q(x)", {"P","Q","x"}),
+            (r"[\lim_{j,k\to\infty} D(x_j,x_k)=0]\Longrightarrow P(k)", {"D","x","P","k"}),
+        ]
+        for expr, free in cases:
+            with self.subTest(expr=expr):
+                self.assertEqual(math_symbols(expr, True), free)
+        for expr in [r"[\forall x\in X] \land f\colon X\to Y", r"\forall x\in X\colon",
+                     r"\forall x\in X\land f\colon X\to Y",
+                     r"[\forall x\in X\colon P(x))", r"\forall x\in \{y\in Y\mid f\colon Y\to X\}",
+                     r"\forall x\in X\colon [P(x)", r"\forall x \in \colon x=x"]:
+            with self.subTest(expr=expr), self.assertRaises(ValueError):
+                math_symbols(expr, True)
+
+    def test_shared_and_local_parts(self):
+        common = (r"\FormulaParts{\exists c\in C\colon}{"
+                  r"\FormulaPart{a}{\forall x\in X\colon P(c,x)}"
+                  r"\FormulaPart{b}{Q(c)\\\land R(c)}}")
+        body, parts = formula_parts(common, "claim")
+        self.assertEqual(list(parts), ["a", "b"])
+        self.assertEqual(math_symbols(body, True), {"C","X","P","Q","R"})
+        leaking, _ = formula_parts(common.replace("Q(c)", "Q(c,x)"), "claim")
+        self.assertIn("x", math_symbols(leaking, True))
+        nested = common.replace(r"\exists c\in C", r"\forall t\in T\colon\ \exists c\in C(t)")
+        self.assertEqual(math_symbols(formula_parts(nested, "claim")[0], True),
+                         {"T", "C", "X", "P", "Q", "R"})
+        for bad in (common.replace("P(c,x)", "[P(c,x)").replace("Q(c)", "Q(c)]"),
+                    common.replace(r"\exists", r"\forall x\in X\colon P(x)\land\exists"),
+                    common.replace(r"\\", r"\ClauseBreak "),
+                    common.replace("P(c,x)", "P(c,x),")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                formula_parts(bad, "claim")
+        note = audit_note(TEX.replace(r"\EntryRef{powers}", r"\EntryRef{powers:b}"), DATA)
+        self.assertEqual(note.labels["powers:b"], ("D5(b)", ""))
+        self.reject([
+            (r"\EntryRef{powers}", r"\EntryRef{powers:c}"),
+            (r"\FormulaPart{b}", r"\FormulaPart{a}"),
+            (r"\FormulaPart{b}", r"\FormulaPart{c}"),
+            (r"\FormulaParts{}", r"\FormulaParts{t=0}"),
+            (r"\FormulaPart{a}{", r"\FormulaPart{a}{\forall u \in X\colon "),
+            (r"\FormulaPart{b}{", r"\FormulaPart{b}{\FormulaRows{1\\2}"),
+        ])
+        # A binder in (a) cannot supply a variable for a sibling definition.
+        broken = TEX.replace(r"\FormulaPart{a}{", r"\FormulaPart{a}{\forall u\in\mathbb{R}\colon ")
+        audit_note(broken, DATA)
+        with self.assertRaisesRegex(ValueError, "undeclared"):
+            audit_note(broken.replace("t^{0} := 1", "t^{0} := u"), DATA)
 
     def test_then_without_external_premises(self):
         before_sources = TEX.split(r"\section*{Sources of definitions}", 1)[0]
@@ -241,7 +396,7 @@ class TemplateChecks(unittest.TestCase):
             ("p) = p}", "p) = p_{w}}"),
             ("T(p) = p", r"T(p) = \alpha"),
             ("r(x) := d(x, T(x))", "r(x) := r(x)"),
-            (r"\Suppose{path}", r"\Suppose{space}"),
+            (r"\Introduce{path}", r"\Introduce{space}"),
             (r"\Define{residual}", r"\Suppose{residual}"),
             ("T(p) = p", "T(p) := p"),
             (r"\ResultRef{variation}", r"\ResultRef{estimate}"),
@@ -263,7 +418,7 @@ class TemplateChecks(unittest.TestCase):
                 elif field == "clauses":
                     data["clauses"][2]["premises"].append("window")
                 elif field == "binding":
-                    data["entries"]["rate"]["introduces"] = []
+                    data["entries"]["factor"]["introduces"] = []
                 elif field == "needs":
                     data["entries"]["self"]["needs"] = ["rate"]
                 else:
