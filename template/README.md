@@ -78,6 +78,23 @@ In [Theorem 2](theory_note_template.tex), both clauses need A1, A2, A4 and A6. P
 - Use `\Then{formula}` alone in a result box only for a claim with no external premises. Both premise lists must be empty and the manifest must include `"unconditional": true`. In a proof, `Then` marks an inference whose justification must be clear.
 - For (b), take $\eta>0$. By A9, choose $j$ such that $\delta_i\le (1-q)\eta/2$ for all $i\ge j$. For each $n\in\mathbb N_0$, the triple $(k,N,\varepsilon)=(j,n,(1-q)\eta/2)$ meets A8(a) and the bound gives A8(b). Now invoke (a).
 
+## Reasons in proofs
+
+In either proof division, put the reason and its immediate conclusion in one command. For example, after Step 3 has bounded $q^n$ between $0$ and $(1+n(1-q))^{-1}$, the last limit follows by squeezing.
+
+```tex
+\ProofBy{\EntryRef{factor}}{0 < 1 - q}
+\ProofSince{0 < 1 - q}{\lim_{n \to \infty} (1 + n(1 - q))^{-1} = 0}
+\ProofLine{Then}{\lim_{n \to \infty} q^{n} = 0}
+```
+
+The first line cites A2(b). The second uses the established positivity to evaluate the upper bound. The last combines that limit with the preceding bounds. The example PDF uses the shorter form in which the upper bound's limit is the immediate fact after `Since`.
+
+- `\ProofSince{fact}{claim}` takes a single mathematical proposition as its first argument. Use logical brackets for a quantified or conditional fact, as in `\ProofSince{[\forall x \in X \colon d(x,x)=0]}{d(p,p)=0}`. Keep its variables local. A hypothesis that still needs to be discharged belongs in `\ProofLine{Suppose}{...}`.
+- `\ProofBy{references}{claim}` takes one or more references separated by commas. For example, `\ProofBy{\StepRef{1}}{...}` cites Step 1 if that step belongs to the current clause. For a standard result use `\Basis` with its registered name, edition and locator and include the corresponding `\Book`. Check the hypotheses at this use.
+- Use `\ProofByDisplay` or `\ProofSinceDisplay` with the same two arguments for a displayed conclusion. Use `\FormulaRows` in the second argument if it needs several rows. Connect claims supported by the same reason with an explicit logical connective. Use the target equation reference only as a complete conclusion. Leave punctuation to the class. Put each new inference in its own command.
+- In older notes `\ProofLine[references]{Then}{claim}`, `\ProofDisplay[references]{claim}` and `\ProofAligned[references]{...}` print **By** before the cited references. With no references they print **Then**. Review every old chain before accepting this change. Split it wherever the reason changes.
+
 ## Commands
 
 | Location | Syntax and use |
@@ -90,7 +107,8 @@ In [Theorem 2](theory_note_template.tex), both clauses need A1, A2, A4 and A6. P
 | Results | The environments `theorem`, `corollary`, `proposition`, `lemma` and `counterexample` take `{short title}{result-key}`. Citing a whole group includes every A member. Cite individual keys for a subset. |
 | Premises | An optional `\SharedPremises{keys}` supplies the local `(*) Premises` line. Each conditional part uses `\Premises{keys}` followed by `\Conclusion[equation-key]{formula}`. Include `*` first exactly when the heading is present. |
 | Proofs | Use `\begin{noteproof}{result-key}` and `\end{noteproof}`. Match each statement clause with `\ProofPart{a}`, etc. The counter for `\Step` runs through the proof. The role in `\ProofLine[references]{role}{formula}` is `Let`, `Suppose`, `Define`, `Then` or `Case`. Local parameters take no A number. Use `\ProofDisplay[references]{formula}` or `\ProofAligned[references]{aligned content}` for displayed inferences. |
-| Justifications | Separate references with commas. Use `\EntryRef{entry}`, `\ResultRef{result}`, `\PartRef{result}{letter}`, `\StepRef{earlier-step-in-this-clause}`, `\EqRef{equation-in-this-clause}` or `\Basis{short name}{source}{locator}`. Cite the specific clause of a multipart result. |
+| Proof inferences | Use `\ProofSince{fact}{claim}` or `\ProofBy{references}{claim}` in a proof. See [Reasons in proofs](#reasons-in-proofs) for displays and direct inferences. |
+| Justifications | Separate references with commas. Use `\EntryRef{entry}`, `\ResultRef{result}`, `\PartRef{result}{letter}`, `\StepRef{earlier-step-in-this-clause}` or `\Basis{short name}{source}{locator}`. Cite the specific clause of a multipart result. Use `\EqRef{equation-in-this-clause}` alone as a conclusion. |
 
 ## Multiline formulas
 
@@ -149,7 +167,9 @@ Trace dependencies from the mathematical statements and proofs. Maintain the man
 
 The example prints 11 A references (3 in Theorem 1, 4 shared and 1 per part in Theorem 2, 2 in Lemma 3) and 2 `(*)` links. Restoring each list and expanding its groups gives 6, 9, 8 and 2 member uses respectively, 25 in all. Lemma 3 requires no contraction constant.
 
-The [checker](../check_note.py) checks syntax, symbol names, recorded dependencies, proof clauses and circular references. It tracks simple and tuple binders with `\in` or `\subseteq`, visible grouping brackets, basic set builders and labelled parts. It checks free symbols in statements against the manifest. Proof-local choices, general operator scope, equivalence on empty domains and shared witnesses across rewrites still require mathematical review. Add positive and negative tests before extending the grammar. Record any formal verification as part of the [final review](../theory_note_spec.md#final-review). The example has no Lean verification.
+The [checker](../check_note.py) checks syntax, symbol names, recorded dependencies, proof clauses and circular references. It checks the form of each `Since` fact and the targets of `By` references. Verify separately that each fact already holds and each cited result applies. Run `python -B check_proof_language.py template/theory_note_template.tex` to count proof inferences by their printed marker.
+
+The checker tracks simple and tuple binders with `\in` or `\subseteq`, visible grouping brackets, basic set builders and labelled parts. It checks free symbols in statements against the manifest. Proof-local choices, general operator scope, equivalence on empty domains and shared witnesses across rewrites still require mathematical review. Add positive and negative tests before extending the grammar. Record any formal verification as part of the [final review](../theory_note_spec.md#final-review). The example has no Lean verification.
 
 ## Mathematical audit
 
@@ -251,7 +271,7 @@ For a requested statements-only edition or a regression check, run `pdflatex -no
 
 ## Regression checks
 
-Run `python -B template/check_layout.py` from the repository root with pdfLaTeX and `pdfplumber` available. The layout tests compile temporary fixtures and a copy of the example with a longer assumption title. They check baselines, row spacing, hanging indents, punctuation, named premises in both statement sections, supplementary link targets and number-only proof references. They also check that `(*)` reaches the right list across pages and in adjacent results. The standard source checks require only Python.
+Run `python -B template/check_layout.py` from the repository root with pdfLaTeX and `pdfplumber` available. The layout tests compile temporary fixtures and a copy of the example with a longer assumption title. They check baselines, row spacing, hanging indents, punctuation, named premises in both statement sections, supplementary link targets and number-only proof references. They also check that `(*)` reaches the right list across pages and in adjacent results, and that a proof reason stays with its conclusion. The standard source checks require only Python.
 
 1. Run `python -B -m unittest -v`. Check that the negative cases cover missing clause labels, duplicate `If` lines, inherited assumptions, ungrouped or unnamed premises, incorrect group expansion, undeclared indices, self-reference, missing proofs, cycles and invalid sources. In a temporary copy, remove `\ResultPart{b}` and verify that LaTeX stops at the second `If`.
 2. Inspect fonts, margins, headers, contents, bookmarks, parts and numbering in the PDF. Test repeated table headers, frame breaks, heading placement, the widest labels and long formulas. Check each [multiline formula](#multiline-formulas) for an isolated first row, ambiguous clause ownership or a floating or duplicate period. Check the clearance between subscripts and superscripts on consecutive lines. Rename a group once and check every reference after recompilation.

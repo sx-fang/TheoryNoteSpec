@@ -64,7 +64,7 @@ For a clause $H\Longrightarrow C$, locate the first unsupported inference $P\Lon
 
 **Trace the consequences.** Follow uses through definitions, intermediate steps and cited clauses, including indirect uses. Mark dependent arguments blocked until rechecked or proved independently. Retain the finding and the evidence for reopening or clearing each dependency. Continue checking independent clauses.
 
-**Report unfinished work.** Never write `Then` for an unsupported inference to satisfy the template. If a faithful full note is impossible, deliver the report and identify the verified portion as partial. List every omitted clause and its status even if the note cannot compile. An open, blocked or refuted claim precludes accepting the original extraction.
+**Report unfinished work.** Never use `Then`, `Since` or `By` to present an unsupported inference as proved. If a faithful full note is impossible, deliver the report and identify the verified portion as partial. List every omitted clause and its status even if the note cannot compile. An open, blocked or refuted claim precludes accepting the original extraction.
 
 ## Writing rules
 
@@ -106,7 +106,9 @@ Give each entry a single top-level role. Branches, recursion and line breaks wit
 | `Define` | Defined notation (D) | Use $:=$ to specify new notation in terms of available objects. Include only conditions internal to that definition. |
 | `(*) Premises` | Optional list within a result | List the existing A entries shared by all parts. This heading creates no hypothesis, binding or number. The marker `(*)` refers to this list only within that result. |
 | `If …, then …` | Conditional conclusion | State sufficient conditions in the same clause as their conclusion. Use $\Longrightarrow$, $\Longleftarrow$ and $\Longleftrightarrow$ to distinguish the two directions and equivalence. |
-| `Then` | Unconditional result or inference in a proof | In a result box, use it alone only if there are no external premises. Record that fact in the manifest. In a proof, make the active conditions and justification traceable. |
+| `Then` | Unconditional result or direct inference | In a result box, use it alone only if there are no external premises and record that fact in the manifest. In a proof, use it for an immediate consequence. |
+| `Since` $P$, $Q$ | Proof only | State an established mathematical fact $P$ and the one conclusion $Q$ it supports. |
+| `By` reference, $Q$ | Proof only | Cite the precise basis for $Q$. See [Rule 11](#11-proofs-and-justifications). |
 
 In main statements and supplementary results, place every `Let`, `For …, let` and `Suppose` entry in exactly one named assumption group before first use. Both data and hypotheses count as premises. For example, `Let` $p\in X$ and `Suppose` $T(p)=p$ are separate members of one group. The same membership formula is a hypothesis if $p$ is already given. Keep extra conditions such as nonemptiness separate from types. Never hide an independent condition in a narrower type.
 
@@ -137,7 +139,7 @@ Do not use `suitable`, `sufficiently small`, `regular enough`, `as above`, `unde
 
 ### 6. Controlled language and standard terms
 
-Use only mathematical symbols, standard operators, the accepted senses marked `term` in the [term index](theory_terms.tsv), the markers in Rule 4 and the following fixed constructions. This applies to main statements and supplementary results, including visible macro expansions, inline and displayed mathematics, `\text{}`, tables and footnotes. Use `Let` or `For …, let` for declarations and `Suppose` for hypotheses. Do not use `Assume`. Write $\exists!$, $\neg$ and $\Longleftrightarrow$ for unique existence, negation and equivalence. Do not insert prose through formatting, abbreviations, captions or headings. Rule 9 governs draft exceptions.
+Use only mathematical symbols, standard operators, the accepted senses marked `term` in the [term index](theory_terms.tsv), the markers allowed in that section by Rule 4 and the following fixed constructions. This applies to main statements and supplementary results, including visible macro expansions, inline and displayed mathematics, `\text{}`, tables and footnotes. Use `Let` or `For …, let` for declarations and `Suppose` for hypotheses. Do not use `Assume`. Write $\exists!$, $\neg$ and $\Longleftrightarrow$ for unique existence, negation and equivalence. Do not insert prose through formatting, abbreviations, captions or headings. Rule 9 governs draft exceptions.
 
 - After `Let` or `For …, let` use `be` with a named type, as in `Let` $(X,d)$ `be a metric space`. For a bare set use `Let` `X\ \text{be a set}`. In assertions, including predicates inside quantifiers and set builders, use `is a/an …` or `are …` for types and `is …` or `are …` for properties. A single tuple takes a singular type. Each member of a plural subject must satisfy the same criterion. Express relations by formulas.
 - Use `Assumption` and a short noun phrase only in declarations, box headings and automatic references. Section titles, contents entries, bookmarks and result titles identify topics. Exclude assertions, formulas, quantifiers, explanations, examples and implicit conditions. Restrict bibliographic text to identification and location. Only the fixed text of the reading guide is exempt.
@@ -172,9 +174,19 @@ In the PDF, readers must be able to tell where each entry starts and ends, which
 
 Match each proof to the statement key, order and clause labels. Link result titles and proof headings in both directions. Do the same for corresponding clause labels. Start with each clause's full premises, including those referenced by `(*)`, and finish with its stated conclusion or equation reference. Cite A entries directly in proofs. Share an argument only when its hypotheses hold in every clause that uses it. A citation of another clause invokes the entire implication. Verify each premise for that instance.
 
-- Use formulas throughout. `Let` and `For …, let` declare local data, `Suppose` imposes a local hypothesis, `Define` introduces notation and `Then` marks an inference. Justify each witness choice and preserve its dependencies. Write conditional inferences as implications. Use `Case` for branches and number `Step` entries consecutively from 1 within each proof. Local declarations consume no A or D numbers. Specify the scope of quantifiers, temporary hypotheses and branches. Cover all cases and discharge local hypotheses. Apply Rule 6 to mathematical terminology. Do not hide prose in titles, method names, citations, bibliographies or tables. The same rules apply to applications and auxiliary derivations.
-- Combine direct substitutions and chains of equalities where clear. For every other nontrivial step, cite the relevant A or D entry, result, clause, step, equation or exact standard result next to the inference. Check the hypotheses, especially for exchanges of limits, expectations, differentiation, sums and integrals. Handle zero factors, infinities, endpoints and exceptional sets. A citation alone does not check applicability. Exclude circular reasoning.
-- Cite standard results by the short name, source key, number and relevant parts in the [result index](theory_results.tsv). Before registration, verify the hypotheses and conclusion in the correct edition, preserve the result type and printed page and sort by short name ignoring case. Locate models, schemes and transition laws by section, formula or result. Distinguish the source's claim from estimates proved in the note. Reserve the definition table for definitions.
+**Give each inference its own reason.** In main and supplementary proofs, choose the form that tells the reader why the next conclusion follows.
+
+- `Since` $P$, $Q$. Give one fact already established or immediate from the active premises. Check $P$ independently of $Q$. Use `Suppose` to introduce a temporary hypothesis. Enclose a quantified or conditional reason in paired logical brackets. Its local binders end inside those brackets. Join necessary conditions with explicit connectives.
+- `By` reference, $Q$. Cite an active A member or group, an applicable D entry, a result or specific clause, an earlier step of this clause or a registered standard result. List several references only if they jointly support $Q$. For an earlier numbered equation cite the result or clause that establishes it. An equation being proved can identify the conclusion but cannot justify it.
+- `Then` $Q$. Use a direct consequence of the preceding work. Keep clear substitutions, elementary calculations and chains of equalities together.
+
+Each `Since` or `By` governs only the immediately following conclusion. Do not append `then` or carry the reason to another line of argument. Separate nontrivial inferences that rely on different facts, including a change of theorem or the construction of a common exceptional set. Never compress separate inferences into an ungrouped chain of implication arrows. Use paired brackets for genuine nested implications. Line wrapping has no logical effect.
+
+**Local scope.** Use formulas throughout. `Let` and `For …, let` declare local data and `Define` introduces notation. Local declarations consume no A or D numbers. Justify witness choices, preserve their dependencies and discharge temporary hypotheses. Use `Case` for exhaustive branches and number `Step` entries consecutively from 1 within each proof. Apply Rule 6 to mathematical terminology. Keep prose out of formulas, titles, citations and tables.
+
+**Applicability.** Verify the hypotheses at each use, especially for exchanges of limits, expectations, differentiation, sums and integrals. Handle zero factors, infinities, endpoints and exceptional sets. Trace every nontrivial reason to its premises and exclude circular reasoning. Apply these checks to applications and auxiliary derivations as well.
+
+Cite standard results by the short name, source key, number and relevant parts in the [result index](theory_results.tsv). Before registration, verify the hypotheses and conclusion in the correct edition, preserve the result type and printed page and sort by short name ignoring case. Locate models, schemes and transition laws by section, formula or result. Distinguish the source's claim from estimates proved in the note. Reserve the definition table for definitions.
 
 ## Fixed reading guide
 
@@ -195,7 +207,7 @@ The verbatim requirement applies to notes checked against this version. Changes 
     \makebox[1.3em][l]{\textbf{A}}\textbf{Suppose} & This entry imposes a condition on objects already in scope.\\
     \makebox[1.3em][l]{\textbf{D}}\textbf{Define} & This entry defines notation. Its conditions must hold at every use.\\
     \((\ast)\) \textbf{Premises} & After \textbf{If}, \((\ast)\) stands for this result's shared list. Extra premises apply only to that part.\\
-    \textbf{Then} & The conclusion follows from the assumptions in scope.\\[3pt]
+    \textbf{In proofs} & \textbf{Since} gives a known fact. \textbf{By} cites a reference. \textbf{Then} marks a direct inference.\\[3pt]
     \(u := v,\quad u = v\) & The first expression defines \(u\) in terms of \(v\). The second asserts equality.\\
     \(f \colon X \to Y\) & The colon introduces the domain \(X\) and codomain \(Y\) of the map \(f\).\\
     \((x_i)_{i\in I} \in X^I\) & \(X^I\) is the set of maps from \(I\) to \(X\). The family \(x\) has values \(x_i=x(i)\).\\
@@ -228,7 +240,7 @@ Review each main result backwards without the proof. Then trace the hypotheses i
 | Symbols and uses | For both statement parts, record introductions, free and bound occurrences, domains and dependencies. Trace definitions, clauses and formulas to their premises. Check indices, fixed parameters, integration variables, endpoints, self-reference, out-of-domain calls and cycles. Supply derivations for mathematical implications. |
 | Premises and scope | Check that every A entry belongs to one named group and every statement reference shows that name. Resolve each `(*)` within its result and expand each A group. Compare every restored clause with independently derived premises and proof uses. Check the exact intersection, omissions, redundancies, leakage and duplicate `If` lines. Count printed A references, `(*)` links and expanded member uses separately. Hide the other clauses and verify that all premises remain clear, including across page breaks. |
 | Wording and sources | Match senses, numbers, subclauses, scope, first use, row order and links against the approved indices and actual sources. Record pending items in drafts and approvals at release. Check the literal and rendered guide. |
-| Proofs | Check each inference, its direction, conditions, justification and discharge of local assumptions. Confirm the exact conclusion and reciprocal links for each clause. Make sure a cited supplementary result adds no unlisted assumptions. |
+| Proofs | Check that each `Since` fact holds independently, each `By` citation applies and each `Then` follows directly. Verify the direction of each inference and discharge local assumptions. Confirm the exact conclusion and reciprocal links for each clause. Make sure a cited supplementary result adds no unlisted assumptions. |
 | Output | Compile to stable references. Inspect every page, section, range, contents entry, bookmark, formula, page break, number, visible premise and link target. Exclude overflow, missing labels and ambiguous wraps. If requested, compare the statements-only edition clause by clause. Keep just the front matter and main statements, with no dangling proof links. |
 | Formal verification | For each Lean claim, give its declaration, hypotheses, quantifiers, objects, extended values and conclusion. Record input versions, actual build, placeholders and axiom audit. Distinguish machine-checked results, assumed facts and paper arguments. Say when Lean was not run. Do not transfer verification from an earlier version. |
 

@@ -22,7 +22,7 @@ In A6 (Iterate sequence), `For` $i\in\mathbb{N}_0$, `let` $x_i\in X$ declares on
 
 In Theorem 2 on page 2 of the [example](template/theory_note_template.pdf), the unnumbered `Premises` line lists the data and hypotheses both parts use. Click `(*)` in either part to return to that list. Part (a) adds A8 (Local error bounds). Part (b) adds A9 (Vanishing errors).
 
-On page 3 the proof of (b) derives the required bound on each tail interval before invoking (a). This distinction matters whenever a proof uses an earlier result without taking all its premises as additional hypotheses.
+On page 3, **By** cites a precise reference, **Since** gives an established fact and **Then** marks a direct inference. In the [proof](template/README.md#reasons-in-proofs) of (b), Step 3 separates the bound on $q^n$ from the limit that makes it useful. Step 4 derives the required bound on each tail interval before invoking (a).
 
 ## Quick start
 

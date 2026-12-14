@@ -22,12 +22,14 @@ RESULTS = {"theorem", "corollary", "lemma", "proposition", "counterexample"}
 TITLES = {"section", "subsection", "subsubsection"}
 PREMISE_ROLES = {"Let", "ForLet", "Suppose"}
 ENTRY_ROLES = PREMISE_ROLES | {"Define"}
+INFERENCES = {"ProofBy", "ProofByDisplay", "ProofSince", "ProofSinceDisplay"}
 ARGS = {
     "section": 1, "subsection": 1, "subsubsection": 1, "Source": 7, "Book": 2,
     "Let": 2, "Suppose": 2, "Define": 2, "Premises": 1, "Conclusion": 1, "Then": 1,
     "ResultPart": 1, "SharedPremises": 1, "SupplementaryResults": 0, "Proofs": 0, "MainProofs": 0,
     "SupplementaryProofs": 0, "ProofPart": 1, "Step": 0, "ProofLine": 2,
     "ForLet": 3, "ProofForLet": 2, "ProofDisplay": 1, "ProofAligned": 1, "FormulaPart": 2,
+    **dict.fromkeys(INFERENCES, 2),
 }
 PROOF_LINES = {"ProofDisplay", "ProofAligned", "ProofLine", "ProofForLet"}
 KEY = r"[A-Za-z][A-Za-z0-9_-]*"
@@ -76,7 +78,7 @@ def key(name):
 
 def title(text):
     require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ,'-]{0,99}", text), f"check title {text!r}")
-    require(not re.search(r"\b(?:if|then|let|suppose|assume|suitable|sufficiently|enough|"
+    require(not re.search(r"\b(?:if|then|let|suppose|assume|since|suitable|sufficiently|enough|"
                           r"as above|under the same assumptions|etc)\b", text, re.I),
             "do not put conditions or assertions in titles")
 
@@ -240,6 +242,48 @@ def logical_groups(expr):
             stack[-1][2].append(token)
     require(len(stack) == 1, "unclosed logical delimiter")
     yield "", 0, len(expr), stack[0][2]
+
+
+ARROWS = {r"\implies", r"\Longrightarrow", r"\Rightarrow", r"\Longleftarrow",
+          r"\Longleftrightarrow", r"\iff", r"\longleftrightarrow"}
+RELATION = re.compile(
+    r"[=<>]|\\(?:in|notin|ne|neq|leq?|geq?|prec|succ|preceq|succeq|sim|approx|equiv|"
+    r"subset(?:eq|neq)?|supset(?:eq|neq)?|models|perp|to|xrightarrow|longrightarrow|"
+    r"land|lor|wedge|vee|iff|implies|Longrightarrow|Rightarrow|Longleftarrow|"
+    r"Longleftrightarrow|longleftrightarrow)\b")
+
+
+def check_inference(expr, where, *, predicate=False, fact=False, reasoned=False):
+    """Reject malformed proof steps. Establishing truth needs a mathematical review."""
+    for opening, _, _, tokens in logical_groups(expr):
+        require(sum(t[0] in ARROWS for t in tokens) <= 1,
+                f"{where}: separate successive implications or bracket their logical scopes")
+        if fact and not opening:
+            require(not any(t[0] in QUANTIFIERS | ARROWS for t in tokens),
+                    f"{where}: bracket a quantified or conditional Since fact")
+        if (fact or reasoned) and not opening:
+            # Ignore commas in matrix cells, cases, indices and binders.
+            binders = [m.span() for m in BINDER.finditer(expr)]
+            environments = 0
+            for t in tokens:
+                if t[0] == r"\begin":
+                    environments += 1
+                elif t[0] == r"\end":
+                    environments -= 1
+                if environments or t[0] != "," or any(a <= t.start() < b for a, b in binders):
+                    continue
+                left, right = expr[:t.start()], expr[t.end():]
+                if left.count("{") == left.count("}"):
+                    require(not (RELATION.search(left) and RELATION.search(right)),
+                            f"{where}: use a connective or split the inference")
+    body = strip_layout(expr)
+    require(body and not body.endswith((",", ";", ":")) and not re.search(r":\s*=", body)
+            and not RELATION.match(body) and not re.search(r"(?:" + RELATION.pattern + r")$", body),
+            f"{where}: expected a complete assertion without final punctuation")
+    # Accept relations, registered predicates and predicate applications. A
+    # bare object, a label or an isolated numerical expression gives no reason.
+    require(predicate or RELATION.search(body) or re.search(ATOM + r"\s*\(", body),
+            f"{where}: expected a mathematical proposition")
 
 
 def binding_ranges(expr, strict):
@@ -445,6 +489,7 @@ class Audit:
         self.group_items = []
         self.members = []
         self.proof_rows = self.steps = self.last_part_step = 0
+        self.inferences = dict.fromkeys(("Since", "By", "Then"), 0)
 
     def front(self, front):
         if not front:
@@ -515,7 +560,7 @@ class Audit:
         require(self.term_use.setdefault(tag, at) == first, f"wrong first use: {tag}")
         return " "
 
-    def formula(self, expr, where, role, active=None, *, aligned=False, indices=None):
+    def formula(self, expr, where, role, active=None, *, aligned=False, indices=None, reasoned=False):
         require(not re.search(r"\(\s*(?:\*|\\ast)\s*\)", strip_layout(expr)),
                 f"{where}: use * in a premise list, never a hand-written (*)")
         local, external = set(), set()
@@ -537,15 +582,21 @@ class Audit:
                                      for body in (parts.values() or [expr])))
             require(not subjects & (local | external), f"{where}: family used in its own index header")
             expr = expr.replace(r"\text{be a set}", " ")
-        expr = TERM.sub(lambda m: self.term(m, where, role), expr)
+        expr, predicates = TERM.subn(lambda m: self.term(m, where, role), expr)
         require((":=" in expr) == (role == "Define"), f"{where}: check definition vs assertion")
         if self.proof:
             ref_only = REF.fullmatch(expr)
+            if role in {"Since", "Then"} and REF.search(expr):
+                require(role == "Then" and ref_only and ref_only[1] == "EqRef",
+                        f"{where}: put references in By and cite a target equation only as a conclusion")
             expr = REF.sub(self.reference, expr)
             if ref_only:
                 require(ref_only[1] == "EqRef" and role == "Then", "empty proof assertion")
                 return
-        free = (math_symbols(expr, not self.proof) - local) | external
+            if role in {"Since", "Then"}:
+                check_inference(expr, where, predicate=bool(predicates), fact=role == "Since",
+                                reasoned=reasoned)
+        free = (math_symbols(expr, not self.proof or role == "Since") - local) | external
         if self.manifest is None:
             return
         if self.proof:
@@ -781,6 +832,17 @@ class Audit:
             self.deps[here].add(dest)
         return " "
 
+    def justification(self, refs):
+        """Parse each reference with its own arguments, including commas in titles."""
+        pos = 0
+        for ref in REF.finditer(refs):
+            require(refs[pos:ref.start()].strip() == ("," if pos else ""),
+                    "separate proof references with one comma")
+            require(ref[1] != "EqRef", "the target equation cannot justify its own proof")
+            self.reference(ref)
+            pos = ref.end()
+        require(pos and not refs[pos:].strip(), "expected a nonempty list of proof references")
+
     def proof_command(self, c):
         n, args = c.name, c.args
         if not self.proof:
@@ -807,7 +869,7 @@ class Audit:
         elif n == "Step":
             self.steps += 1
         else:
-            require(n in PROOF_LINES, f"unexpected {n} in proof")
+            require(n in PROOF_LINES | INFERENCES, f"unexpected {n} in proof")
             name = self.clause()
             require(name in self.clauses, "no corresponding statement for " + name)
             if not self.proof_rows:
@@ -815,9 +877,23 @@ class Audit:
             self.proof_rows += 1
             role = args[0] if n == "ProofLine" else "Then"
             require(role in {"Let", "Suppose", "Define", "Then", "Case"}, "unregistered proof role")
-            require(re.fullmatch(r"[\s,]*", REF.sub(self.reference, c.option)), "unregistered justification")
+            since = n.startswith("ProofSince")
+            if since:
+                require(not re.search(r"\\(?:FormulaRows|FormulaParts|ClauseBreak)\b|\\\\", args[0]),
+                        f"{name}: keep the Since fact in one formula")
+                require(re.sub(r"\s+", "", strip_layout(args[0])) !=
+                        re.sub(r"\s+", "", strip_layout(args[1])),
+                        f"{name}: the conclusion cannot be its own reason")
+                self.formula(args[0], name, "Since")
+            elif n.startswith("ProofBy"):
+                self.justification(args[0])
+            elif c.option:
+                self.justification(c.option)
+            reasoned = n in INFERENCES or bool(c.option)
+            if role == "Then" and n != "ProofForLet":
+                self.inferences["Since" if since else "By" if reasoned else "Then"] += 1
             self.formula(args[-1], name, role, aligned=n == "ProofAligned",
-                         indices=args[0] if n == "ProofForLet" else None)
+                         indices=args[0] if n == "ProofForLet" else None, reasoned=reasoned)
 
     def check_aux(self, aux):
         shared = re.findall(r"\\newlabel\{shared:([^{}]+)\}", aux)

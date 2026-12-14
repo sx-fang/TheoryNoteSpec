@@ -363,8 +363,9 @@
   \par\smallskip\phantomsection\label{stmt:\TNkey:#1}%
   \def\TNpartlead{\textbf{(#1)}\quad}%
   \def\TNprintpart{\TNforward{proofpart:\TNkey:#1}{\textbf{(#1)}}\quad}\ignorespaces}
+\newif\ifTNproof
 \newenvironment{noteproof}[1]{%
-  \par\Needspace{4\baselineskip}\def\TNkey{#1}\setcounter{notestep}{0}%
+  \TNprooftrue\par\Needspace{4\baselineskip}\def\TNkey{#1}\setcounter{notestep}{0}%
   \phantomsection\label{pr:#1}%
   \addcontentsline{toc}{subsection}{\csname TNnumber@#1\endcsname\space (\csname TNtitle@#1\endcsname)}%
   \begin{proof}[{\ResultRef{#1}}]%
@@ -375,15 +376,35 @@
   \label{step:\TNkey:\arabic{notestep}}\textbf{Step \arabic{notestep}}\quad\ignorespaces}
 \newcommand{\StepRef}[1]{\hyperref[step:\TNkey:#1]{Step #1}}
 \newcommand{\Basis}[3]{{\color{noterule}\textit{#1} [#2, #3]}}
+% Keep each reason with its one conclusion. Allow wrapped references
+% without splitting the lead across pages or stretching their spaces.
+\newcommand{\TNinfer}[4]{%
+  \ifTNproof\else\ClassError{theorynote}{Inference outside a proof}{Use #1 inside noteproof.}\fi
+  \ifblank{#2}{\ClassError{theorynote}{Empty reason}{Supply the reason for #1.}}{}%
+  \ifblank{#3}{\ClassError{theorynote}{Empty conclusion}{Supply one conclusion for #1.}}{}%
+  \ifhmode\else\noindent\fi
+  \begingroup\raggedright\interlinepenalty=10000\predisplaypenalty=10000\relax
+  \textbf{#1}\nobreakspace\ifstrequal{#1}{Since}{\(#2\)}{#2},#4{#3}\par
+  \endgroup}
+\newcommand{\TNinlineclaim}[1]{\enspace\(\TNmath{#1}\)}
+\newcommand{\TNdisplayclaim}[1]{\nobreak\[\TNdisplay{#1}\]}
+\newcommand{\TNalignedclaim}[1]{\nobreak\[\TNpunct\TNaligned{#1}\]}
+\newcommand{\ProofBy}[2]{\TNinfer{By}{#1}{#2}\TNinlineclaim}
+\newcommand{\ProofSince}[2]{\TNinfer{Since}{#1}{#2}\TNinlineclaim}
+\newcommand{\ProofByDisplay}[2]{\TNinfer{By}{#1}{#2}\TNdisplayclaim}
+\newcommand{\ProofSinceDisplay}[2]{\TNinfer{Since}{#1}{#2}\TNdisplayclaim}
+% Older inference commands with citations use the same leading By.
+\newcommand{\TNthen}[3]{%
+  \ifblank{#1}{\ifhmode\else\noindent\fi\textbf{Then}\nobreak#3{#2}\par}%
+    {\TNinfer{By}{#1}{#2}#3}}
 \newcommand{\ProofLine}[3][]{%
-  \ifhmode\else\noindent\fi\textbf{#2}\nobreakspace\(\TNmath{#3}\)%
-  \ifstrempty{#1}{}{\hfill\quad #1}\par}
+  \ifboolexpr{test {\ifstrequal{#2}{By}} or test {\ifstrequal{#2}{Since}}}%
+    {\ClassError{theorynote}{Missing separate reason}{Use \string\ProofBy\space or \string\ProofSince.}}{}%
+  \ifstrequal{#2}{Then}{\TNthen{#1}{#3}\TNinlineclaim}{%
+    \ifhmode\else\noindent\fi\textbf{#2}\nobreakspace\(\TNmath{#3}\)%
+    \ifstrempty{#1}{}{\hfill\quad #1}\par}}
 \newcommand{\ProofForLet}[3][]{%
   \ifhmode\else\noindent\fi\begingroup\TNforlet{#1}{#2}{#3}\endgroup}
-\newcommand{\ProofDisplay}[2][]{%
-  \ifhmode\else\noindent\fi\textbf{Then}%
-  \ifstrempty{#1}{}{\hfill\quad #1}\nobreak\[\TNdisplay{#2}\]\par}
-\newcommand{\ProofAligned}[2][]{%
-  \ifhmode\else\noindent\fi\textbf{Then}%
-  \ifstrempty{#1}{}{\hfill\quad #1}\nobreak\[\TNpunct\TNaligned{#2}\]\par}
+\newcommand{\ProofDisplay}[2][]{\TNthen{#1}{#2}\TNdisplayclaim}
+\newcommand{\ProofAligned}[2][]{\TNthen{#1}{#2}\TNalignedclaim}
 \endinput

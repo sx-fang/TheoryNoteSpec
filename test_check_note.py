@@ -364,7 +364,7 @@ class TemplateChecks(unittest.TestCase):
         self.assertIn(basis, GUIDE)
         # Only the syntax and the source key are under test here.
         tex = self.formula_example().replace(r"\MainStatements", book + "\n" + r"\MainStatements")
-        tex = tex.replace(r"\ProofLine[", r"\ProofLine[" + basis + ", ", 1)
+        tex = tex.replace(r"\ProofBy{", r"\ProofBy{" + basis + ", ", 1)
         self.assertEqual(audit_note(tex, self.axiom_manifest()).uses["Berry--Esseen"], 1)
         for bad in [tex.replace("Cor. 1", "Thm. 15.51"), tex.replace(book, ""),
                     tex.replace("page=3", "page=4")]:
@@ -380,7 +380,7 @@ class TemplateChecks(unittest.TestCase):
                 book = rf"\Book{{{source}}}{{{books[source]}}}"
                 basis = rf"\Basis{{{name}}}{{{source}}}{{{loc}}}"
                 tex = self.formula_example().replace(r"\MainStatements", book + "\n" + r"\MainStatements")
-                tex = tex.replace(r"\ProofLine[", r"\ProofLine[" + basis + ", ", 1)
+                tex = tex.replace(r"\ProofBy{", r"\ProofBy{" + basis + ", ", 1)
                 self.assertEqual(audit_note(tex, self.axiom_manifest()).uses, {name: 1})
                 legacy = (r"\section{Proofs}\begin{proof}\textbf{Then} \textit{" + name +
                           "} [" + source + ", " + loc.replace(". ", ".~") +
@@ -411,6 +411,93 @@ class TemplateChecks(unittest.TestCase):
                 if status == "unknown":
                     with self.assertRaises(ValueError):
                         check_proofs(legacy)
+
+    def test_local_proof_reasons_preserve_dependencies(self):
+        start = r"\begin{noteproof}{estimate}"
+        lines = r"""
+  \ProofBy{\EntryRef{space}, \EntryRef{point}}{d(p,p)=0}
+  \ProofSince{T(p)=p}{d(p,T(p))=d(p,p)}
+  \ProofSince{[\forall x,y\in X\colon d(x,y)\ge 0]}{d(p,T(p))\ge 0}
+  \ProofSince{[q<1\Longrightarrow q<2]\land[q<2\Longrightarrow q<3]}{q<1\Longrightarrow q<3}
+  \ProofByDisplay{\EntryRef{residual}}{\FormulaRows{\forall x\in X\colon\\r(x)=d(x,T(x))}}
+  \ProofSinceDisplay{q\in[0,1)}{\FormulaRows{1-q>0\\\land 1+q>0}}
+"""
+        self.assertIn(start, TEX)
+        source = TEX.replace(start, start + lines)
+        original = audit_note(TEX, DATA)
+        note = audit_note(source, DATA)
+        self.assertEqual(note.deps, original.deps)
+        self.assertEqual(note.clauses, original.clauses)
+        counts = check_proofs(source)
+        self.assertEqual(counts["proofs"], 3)
+        self.assertEqual(counts["inferences"], {
+            "Since": original.inferences["Since"] + 4, "By": original.inferences["By"] + 2,
+            "Then": original.inferences["Then"]})
+        # A numbered conclusion is available only in its own clause.
+        claim = r"\ProofSince{1-q>0}{\EqRef{distance}}"
+        source = TEX.replace(r"\end{noteproof}", claim + r"\end{noteproof}", 1)
+        audit_note(source, DATA)
+        self.reject([(claim, claim.replace("{distance}", "{limit}"))], source)
+        # Older cited inferences remain usable when upgrading the class.
+        for line in [r"\ProofLine[\EntryRef{factor}]{Then}{q<1}",
+                     r"\ProofDisplay[\EntryRef{factor}]{q<1}",
+                     r"\ProofAligned[\EntryRef{factor}]{&q<1}"]:
+            with self.subTest(line=line):
+                self.assertEqual(audit_note(TEX.replace(start, start + line), DATA).deps, note.deps)
+
+    def test_by_requires_traceable_references(self):
+        start = r"\begin{noteproof}{estimate}"
+        for command in [r"\ProofBy", r"\ProofByDisplay"]:
+            self.reject([(start, start + command + "{" + refs + "}{q<1}") for refs in [
+                "", " ", "A2", "Step 1", "q<1", r"\EntryRef{unknown}",
+                r"\EntryRef{factor},", r",\EntryRef{factor}",
+                r"\EntryRef{factor},,\EntryRef{rate}", r"\EntryRef{factor}\EntryRef{rate}",
+                r"\ResultRef{estimate}", r"\EqRef{distance}", r"\StepRef{1}",
+                r"\EntryRef{vanishing}", r"\EntryRef{defect}",
+                r"\Basis{Measure uniqueness}{Klenke 2014}{Lemma 0}",
+            ]])
+        # The main proof already uses the supplementary lemma.
+        header = r"\begin{noteproof}{variation}"
+        self.reject([(header, header + r"\ProofBy{\ResultRef{estimate}}{1=1}")])
+        # Older calls that render as By cannot cite the target as a premise.
+        self.reject([(start, start + line) for line in [
+            r"\ProofLine[\EqRef{distance}]{Then}{q<1}",
+            r"\ProofDisplay[\EqRef{distance}]{q<1}",
+            r"\ProofAligned[\EntryRef{factor},\EqRef{distance}]{&q<1}",
+        ]])
+
+    def test_since_requires_one_mathematical_fact(self):
+        start = r"\begin{noteproof}{estimate}"
+        for command in [r"\ProofSince", r"\ProofSinceDisplay"]:
+            self.reject([(start, start + command + "{" + fact + "}{1-q>0}") for fact in [
+                "", " ", "q", "as above", r"\text{by hypothesis}", "q:=0",
+                r"\EntryRef{factor}", r"\EqRef{distance}", r"\EntryRef{factor}\colon q<1",
+                "q<", "=q", "q<1, q>0", r"\forall x,y\in X\colon d(x,y)\ge 0",
+                r"\FormulaRows{q\ge0\\\land q<1}", r"q<1\Longrightarrow 1-q>0\Longrightarrow q<1",
+            ]])
+            self.reject([(start, start + command + "{q<1}{q<1}")])
+        # The first argument must be checked in the same clause as the conclusion.
+        part = r"\ProofPart{b}"
+        self.reject([(part, part + line) for line in [
+            r"\ProofSince{\varepsilon>0}{1>0}", r"\ProofSince{1>0}{\varepsilon>0}",
+            r"\ProofBy{\EntryRef{window}}{1>0}", r"\ProofBy{\EntryRef{factor}}{\varepsilon>0}",
+        ]])
+
+    def test_reasons_are_proof_only_and_require_a_conclusion(self):
+        start = r"\begin{noteproof}{estimate}"
+        for reason in [r"\ProofBy{\EntryRef{factor}}", r"\ProofByDisplay{\EntryRef{factor}}",
+                       r"\ProofSince{q<1}", r"\ProofSinceDisplay{q<1}"]:
+            self.reject([(start, start + reason + "{" + claim + "}") for claim in [
+                "", "q", "q<", "=q", "therefore", "q:=0", r"\EntryRef{factor}", r"\EqRef{finite}",
+                r"\EqRef{distance}=0", r"q<1\land\EntryRef{factor}", "q<1, 1-q>0",
+            ]])
+            self.reject([(heading, heading + reason + "{1-q>0}") for heading in [
+                r"\MainStatements", r"\SupplementaryResults",
+            ]])
+        self.reject([(start, start + line) for line in [
+            r"\ProofLine{By}{q<1}", r"\ProofLine{Since}{q<1}",
+            r"\ProofSince{q<1}\ProofLine{Then}{1-q>0}",
+        ]])
 
     def test_fixed_guide_heading(self):
         heading = "## Fixed reading guide\n"
@@ -532,10 +619,10 @@ class TemplateChecks(unittest.TestCase):
     def test_multiline_entries_keep_their_dependencies(self):
         old = r"\lim_{i \to \infty} d(x_{i}, p) = 0"
         rows = r"\FormulaRows{\lim_{i \to \infty} d(x_{i}, p)\\= 0}"
-        tex = TEX.replace(old, rows).replace(
-            r"{Then}{r(p) = 0}", r"{Then}{\FormulaRows{r(p)\\= 0}}")
+        proof_rows = r"\FormulaRows{r(p)\\= 0}"
+        tex = TEX.replace(old, rows).replace("r(p) = 0", proof_rows)
         self.assertIn(rows, tex)
-        self.assertIn(r"{Then}{\FormulaRows", tex)
+        self.assertIn(proof_rows, tex)
         self.assertEqual(audit_note(tex, DATA).clauses, audit_note(TEX, DATA).clauses)
         alternate = tex.replace(rows, rows.replace(r"\\", r"\ClauseBreak "))
         self.assertIn(r"\ClauseBreak", alternate)
@@ -562,7 +649,7 @@ class TemplateChecks(unittest.TestCase):
                r"\FormulaRows{1\\\begin{cases}0,&x=0,\ClauseBreak 1,&x>0\end{cases}}"]
         self.reject([(old, expr) for expr in bad] + [
             (r"\ProofAligned[", r"\ProofDisplay["),
-            (r"{Then}{r(p) = 0}", r"{Then}{\begin{aligned}r(p)\\=0\end{aligned}}"),
+            ("r(p) = 0", r"\begin{aligned}r(p)\\=0\end{aligned}"),
             (r"\Conclusion[limit]{", r"\Conclusion[limit]{\FormulaRows{1\\2}"),
         ])
 

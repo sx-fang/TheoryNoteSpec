@@ -17,7 +17,7 @@
     \makebox[1.3em][l]{\textbf{A}}\textbf{Suppose} & This entry imposes a condition on objects already in scope.\\
     \makebox[1.3em][l]{\textbf{D}}\textbf{Define} & This entry defines notation. Its conditions must hold at every use.\\
     \((\ast)\) \textbf{Premises} & After \textbf{If}, \((\ast)\) stands for this result's shared list. Extra premises apply only to that part.\\
-    \textbf{Then} & The conclusion follows from the assumptions in scope.\\[3pt]
+    \textbf{In proofs} & \textbf{Since} gives a known fact. \textbf{By} cites a reference. \textbf{Then} marks a direct inference.\\[3pt]
     \(u := v,\quad u = v\) & The first expression defines \(u\) in terms of \(v\). The second asserts equality.\\
     \(f \colon X \to Y\) & The colon introduces the domain \(X\) and codomain \(Y\) of the map \(f\).\\
     \((x_i)_{i\in I} \in X^I\) & \(X^I\) is the set of maps from \(I\) to \(X\). The family \(x\) has values \(x_i=x(i)\).\\
@@ -107,14 +107,17 @@ In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
 \Proofs
 \MainProofs
 \begin{noteproof}{estimate}
-  \Step \ProofLine[\EntryRef{space}, \EntryRef{fixed}, \EntryRef{residual}]{Then}{r(p) = 0}
-  \ProofDisplay[\ResultRef{variation}, \EntryRef{rate}, \EntryRef{fixed}]{
+  \Step \ProofBy{\EntryRef{space}, \EntryRef{fixed}, \EntryRef{residual}}{r(p) = 0}
+  \ProofByDisplay{\ResultRef{variation}, \EntryRef{rate}, \EntryRef{fixed}}{
     \forall x \in X \colon\quad
     r(x) \le d(x, p) + d(T(x), T(p)) \le (1 + q)\,d(x, p)}
-  \Step \ProofDisplay[\EntryRef{space}, \EntryRef{residual}, \EntryRef{rate}, \EntryRef{fixed}]{
+  \Step \ProofByDisplay{\EntryRef{space}, \EntryRef{residual}, \EntryRef{rate}, \EntryRef{fixed}}{
     \forall x \in X \colon\quad
     d(x, p) \le d(x, T(x)) + d(T(x), T(p)) \le r(x) + q\,d(x, p)}
-  \ProofLine[\EntryRef{factor}, \StepRef{1}]{Then}{1 - q > 0,\quad \EqRef{distance}}
+  \ProofBy{\StepRef{1}}{\forall x \in X \colon
+    (1 - q)\,d(x, p) \le r(x) \le (1 + q)\,d(x, p)}
+  \ProofBy{\EntryRef{factor}}{0 < 1 - q \le 1 + q}
+  \ProofLine{Then}{\EqRef{distance}}
 \end{noteproof}
 
 \begin{noteproof}{iteration}
@@ -128,7 +131,7 @@ In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
     b_{n} := q^{n} d(x_{k}, p) + \frac{1 - q^{n}}{1 - q}\,\varepsilon}
   \ProofLine{Then}{b_{0} = d(x_{k}, p),\quad
     \forall n \in \mathbb{N}_{0} \colon b_{n + 1} = q\,b_{n} + \varepsilon}
-  \ProofDisplay[\EntryRef{factor}, \StepRef{1}]{
+  \ProofByDisplay{\EntryRef{factor}, \StepRef{1}}{
     \forall n \in \mathbb{N}_{0} \colon
     n < N \land d(x_{k + n}, p) \le b_{n}
     \Longrightarrow d(x_{k + n + 1}, p) \le q\,b_{n} + \varepsilon = b_{n + 1}}
@@ -141,26 +144,27 @@ In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
     \forall n \in \mathbb{N}_{0} \colon c_{n} := q^{n}(1 + n(1 - q))}
   \ProofLine{Then}{c_{0} = 1,\quad \forall n \in \mathbb{N}_{0} \colon
     c_{n} - c_{n + 1} = (n + 1) q^{n} (1 - q)^{2} \ge 0}
-  \ProofAligned[\EntryRef{factor}]{
-     &\left[\forall n \in \mathbb{N}_{0} \colon
-       0 \le c_{n} \le 1 \land 0 \le q^{n} \le \frac{1}{1 + n(1 - q)}\right]\\
-     &\quad{}\land
-       \lim_{n \to \infty}q^{n} = 0}
+  \ProofByDisplay{\EntryRef{factor}}{
+    \forall n \in \mathbb{N}_{0} \colon
+    0 \le c_{n} \le 1 \land 0 \le q^{n} \le \frac{1}{1 + n(1 - q)}}
+  \ProofSince{\lim_{n \to \infty} (1 + n(1 - q))^{-1} = 0}{
+    \lim_{n \to \infty} q^{n} = 0}
   \Step \ProofLine{Let}{\eta \in (0, \infty)}
-  \ProofLine[\EntryRef{factor}, \EntryRef{vanishing}]{Then}{
+  \ProofBy{\EntryRef{factor}, \EntryRef{vanishing}}{
     \exists j \in \mathbb{N}_{0} \colon \forall i \in \mathbb{N}_{0} \colon
     i \ge j \Longrightarrow \delta_{i} \le (1 - q)\eta / 2}
   \ProofLine{Define}{j := \min\{s \in \mathbb{N}_{0} \mid \forall i \in \mathbb{N}_{0} \colon
     i \ge s \Longrightarrow \delta_{i} \le (1 - q)\eta / 2\}}
   \ProofLine{Then}{\forall n, i \in \mathbb{N}_{0} \colon
     j \le i < j + n \Longrightarrow \delta_{i} \le (1 - q)\eta / 2}
-  \ProofAligned[\PartRef{iteration}{a}, \EntryRef{factor}]{
-    &\forall n \in \mathbb{N}_{0} \colon\\
-    &\quad d(x_{j + n}, p)
+  \ProofByDisplay{\PartRef{iteration}{a}, \EntryRef{factor}}{
+    \forall n \in \mathbb{N}_{0} \colon\quad d(x_{j + n}, p)
       \le q^{n} d(x_{j}, p) + \frac{1 - q^{n}}{1 - q}\,\frac{(1 - q)\eta}{2}
       \le q^{n} d(x_{j}, p) + \frac{\eta}{2}}
-  \ProofLine[\StepRef{3}]{Then}{\exists m \in \mathbb{N}_{0} \colon
+  \ProofBy{\StepRef{3}}{\exists m \in \mathbb{N}_{0} \colon
     \forall n \in \mathbb{N}_{0} \colon n \ge m \Longrightarrow q^{n} d(x_{j}, p) < \eta / 2}
+  \ProofLine{Then}{\exists m \in \mathbb{N}_{0} \colon
+    \forall i \in \mathbb{N}_{0} \colon i \ge j + m \Longrightarrow d(x_{i}, p) < \eta}
   \ProofLine{Then}{\forall \eta \in (0, \infty) \colon \exists l \in \mathbb{N}_{0} \colon
     \forall i \in \mathbb{N}_{0} \colon i \ge l \Longrightarrow d(x_{i}, p) < \eta}
   \ProofLine{Then}{\EqRef{limit}}
@@ -168,10 +172,10 @@ In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
 
 \SupplementaryProofs
 \begin{noteproof}{variation}
-  \ProofAligned[\EntryRef{space}, \EntryRef{self}, \EntryRef{residual}]{
-      &\forall x, y \in X \colon\\
-      &\quad r(x) = d(x, T(x)) \le d(x, y) + d(y, T(y)) + d(T(y), T(x))\\
-      &\quad r(x) \le d(x, y) + r(y) + d(T(x), T(y))}
+  \ProofByDisplay{\EntryRef{space}, \EntryRef{self}, \EntryRef{residual}}{
+    \forall x, y \in X \colon\quad
+    r(x) \le d(x, y) + d(y, T(y)) + d(T(y), T(x))
+    = d(x, y) + r(y) + d(T(x), T(y))}
   \ProofLine{Then}{\EqRef{variation}}
 \end{noteproof}
 \end{document}

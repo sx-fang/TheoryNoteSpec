@@ -220,7 +220,7 @@ class Layout(unittest.TestCase):
                 self.assertIn("(a) If (∗), A8 (Local error bounds), then", text)
                 self.assertIn("(b) If (∗), A9 (Vanishing errors), then", text)
                 self.assertIn(f"If A1 (Metric data), A2(a) ({title}), then", text)
-                self.assertIn("Lemma 3. Then A1, A2(a), D3", text)
+                self.assertIn("Lemma 3. By A1, A2(a), D3,", text)
 
                 # Both the title and number in the supplementary premise list
                 # must link to the cited member, even when the title wraps.
@@ -271,6 +271,78 @@ class Layout(unittest.TestCase):
             (group + first + end, b"Empty or mislabelled"),
             (group + one + last + end, b"Extra member"),
             (group + first + one + end, b"Group key used"),
+        ]:
+            with self.subTest(body=body), tempfile.TemporaryDirectory() as folder:
+                self.compile_fixture(folder, start + body + r"\end{document}", reject=error)
+
+    def test_proof_reasons(self):
+        source = r"""\documentclass{theorynote}
+\geometry{paperheight=120mm}
+\begin{document}
+\pagestyle{empty}
+\MainStatements
+\begin{assumption}{Positive number}{value}
+  \Let{point}{x\in\mathbb{R}}
+  \Suppose{positive}{x>0}
+\end{assumption}
+\begin{lemma}{Bounds}{bounds}
+  \Premises{value}\Conclusion{x+1>1}
+\end{lemma}
+\Proofs\MainProofs
+\begin{noteproof}{bounds}
+  \Step\ProofBy{\EntryRef{positive}}{x>0}
+  \ProofSince{x>0}{-x<0}
+  \ProofByDisplay{\EntryRef{point}, \EntryRef{positive}}{
+    \FormulaRows{x+2>2\\\land x+3>3}}
+  \ProofSinceDisplay{-x<0}{-x-1<-1}
+  \ProofLine[\EntryRef{positive}]{Then}{x+4>4}
+  \ProofDisplay[\EntryRef{positive}]{x+5>5}
+  \ProofAligned[\EntryRef{positive}]{&x+6>6\\&\land x+7>7}
+  \ProofLine{Then}{x+8>8}
+  \Step
+"""
+        # Force several page turns inside a proof. A reason and the claim
+        # it supports must always be on the same page.
+        for i in range(10, 22):
+            source += rf"\ProofSinceDisplay{{{i}>0}}{{{i}+1>1}}"
+            source += rf"\ProofByDisplay{{\StepRef{{1}}}}{{x+{i}>{i}}}"
+        source += r"\ProofLine{Then}{x+1>1}\end{noteproof}\end{document}"
+        with tempfile.TemporaryDirectory() as folder:
+            path, aux = self.compile_fixture(folder, source)
+            targets = dict(re.findall(
+                r"\\newlabel\{([^{}]+)\}\{\{[^{}]*\}\{\d+\}\{[^{}]*\}\{([^{}]+)\}", aux))
+            with pdfplumber.open(path) as pdf:
+                pages = ["".join(p.extract_text().split()).replace("−", "-") for p in pdf.pages[1:]]
+                self.assertGreater(len(pages), 2)
+                links = [a["data"]["A"]["D"] for p in pdf.pages[1:] for a in p.annots]
+                links = [d.decode() if isinstance(d, bytes) else d for d in links]
+                self.assertEqual(links, [targets["res:bounds"], targets["tn:positive"],
+                                        targets["tn:point"]] + [targets["tn:positive"]] * 4
+                                 + [targets["step:bounds:1"]] * 12)
+                lines = [t for t, _ in self.baselines(pdf.pages[1].chars)]
+                self.assertIn("Lemma1.Step1ByA1(b),x>0.", lines)
+                self.assertIn("Sincex>0,-x<0.", lines)
+        text = "\n".join(pages)
+        for claim in ("ByA1(a),A1(b),x+2>2∧x+3>3.", "Since-x<0,-x-1<-1.",
+                      "ByA1(b),x+4>4.", "ByA1(b),x+5>5.", "ByA1(b),x+6>6∧x+7>7.",
+                      "Thenx+8>8."):
+            self.assertIn(claim, text)
+        for i in range(10, 22):
+            self.assertIn(f"Since{i}>0,{i}+1>1.", text)
+            self.assertIn(f"ByStep1,x+{i}>{i}.", text)
+
+    def test_invalid_proof_reasons(self):
+        start = r"\documentclass{theorynote}\begin{document}\MainStatements"
+        proof = r"\Proofs\MainProofs\begin{noteproof}{example}"
+        for body, error in [
+            (r"\ProofSince{x>0}{x+1>1}", b"Inference outside a proof"),
+            (r"\ProofByDisplay{\EntryRef{data}}{x>0}", b"Inference outside a proof"),
+            (proof + r"\ProofBy{ }{x>0}", b"Empty reason"),
+            (proof + r"\ProofSinceDisplay{}{x>0}", b"Empty reason"),
+            (proof + r"\ProofSince{x>0}{ }", b"Empty conclusion"),
+            (proof + r"\ProofByDisplay{\EntryRef{data}}{}", b"Empty conclusion"),
+            (proof + r"\ProofLine{By}{x>0}", b"Missing separate reason"),
+            (proof + r"\ProofLine{Since}{x>0}", b"Missing separate reason"),
         ]:
             with self.subTest(body=body), tempfile.TemporaryDirectory() as folder:
                 self.compile_fixture(folder, start + body + r"\end{document}", reject=error)

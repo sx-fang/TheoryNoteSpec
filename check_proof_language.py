@@ -15,7 +15,7 @@ from collections import Counter
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
-MATH = set("""Lambda Longleftrightarrow Longrightarrow Longleftarrow Omega Phi
+MATH = set("""Lambda Longleftrightarrow Longrightarrow Longleftarrow Omega Phi aleph
 S alpha bar beta bigcap bigcup bigl bigr cdot colon delta displaystyle downarrow
 ell eta exists forall frac gamma ge in infty int lambda land ldots le left lim
 limsup liminf lor mapsto mathbb mathbf mathcal mathfrak mathrm max min inf mid
@@ -169,8 +169,8 @@ def check_proofs(tex, folder=HOME, metadata=None):
         from check_note import audit_note
         require(metadata is None, 'theorynote does not use legacy proof metadata')
         note = audit_note(tex, folder=folder)
-        return dict(proofs=len(note.proofs), standard_results=note.uses,
-                    scope='language and structure only; use check_note.py with a manifest for dependencies')
+        return dict(proofs=len(note.proofs), inferences=note.inferences, standard_results=note.uses,
+                    scope='Language and structure only. Use check_note.py with a manifest for dependencies.')
     rows = result_catalogue(folder).values()
     terms = {term for term, _ in approved_terms(folder)}
     marker = r'\section{Proofs}'
