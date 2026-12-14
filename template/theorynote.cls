@@ -204,36 +204,64 @@
     \exp_args:NV #1 \l__tn_math_tl
   }
 \ExplSyntaxOff
-\newcommand{\TNword}[2]{%
-  \settowidth{\TNmeasure}{\textbf{#1}\nobreakspace}%
+\newif\ifTNsingle
+\newsavebox{\TNmemberbox}
+\newcommand{\TNheading}{\textbf{Assumption (\TNname)}}
+% A short singleton fits beside its title. Measure the body once and
+% unbox it on a fresh line if it needs the full width or several rows.
+\newcommand{\TNline}[2]{%
+  \ifTNsingle
+    \sbox{\TNmemberbox}{#2}%
+    \settowidth{\TNmeasure}{\TNheading\quad}%
+    \ifdim\dp\TNmemberbox>\baselineskip \TNmeasure=\linewidth\fi
+    \ifdim\dimexpr\TNwidth+\TNmeasure+\wd\TNmemberbox\relax>\linewidth
+      \par\nobreak\TNentry{}%
+    \else\quad\fi
+  \fi
+  \settowidth{\TNmeasure}{\textbf{#1}\space}%
   \advance\hangindent by \TNmeasure\hangafter=1\relax
-  \textbf{#1}\nobreakspace\(\TNmath{#2}\)\par}
+  \ifTNsingle\unhbox\TNmemberbox\else#2\fi\par}
+\newcommand{\TNword}[2]{\TNline{#1}{\textbf{#1}\nobreakspace\(\TNmath{#2}\)}}
 \newenvironment{assumption}[2]{%
+  \ifx\TNgroup\@empty\else
+    \ClassError{theorynote}{Nested assumption groups}{Close the current group first.}\fi
+  \ifblank{#1}{\ClassError{theorynote}{Missing assumption title}{Give the group a short name.}}{}%
+  \ifblank{#2}{\ClassError{theorynote}{Missing assumption key}{Give the group a unique key.}}{}%
   \begin{tcolorbox}[noteframe]%
-  \def\TNgroup{#2}\def\TNname{#1}%
+  \def\TNgroup{#2}\def\TNname{#1}\TNsinglefalse
   \TNnumber{A}{#2}{#1}\setcounter{parententry}{\value{logicentry}}\setcounter{condition}{0}%
-  \TNentry{\thelogicentry}\textbf{Assumption (#1)}\par\nobreak
-}{\end{tcolorbox}}
+}{%
+  \ifTNsingle\else
+    \ifnum\value{condition}<2
+      \ClassError{theorynote}{Empty or mislabelled assumption group}{Use the group key for a single member or separate keys for two or more members.}%
+    \fi
+  \fi
+  \end{tcolorbox}}
 \newcommand{\TNpremiselabel}[1]{%
   \ifx\TNgroup\@empty
-    \TNnumber{A}{#1}{}\TNentry{\thelogicentry}%
-  \else
-    \ifdefstring{\TNgroup}{#1}{\TNentry{}}{%
-      \refstepcounter{condition}\TNlabel{#1}{\TNname}\TNwiden{\thecondition}\TNentry{\thecondition}}%
-  \fi}
+    \ClassError{theorynote}{Ungrouped premise}{Put Let, ForLet and Suppose inside a named assumption group.}%
+  \fi
+  \ifTNsingle
+    \ClassError{theorynote}{Extra member in a singleton group}{Give each member its own key.}%
+  \fi
+  \ifdefstring{\TNgroup}{#1}{%
+    \ifnum\value{condition}>0
+      \ClassError{theorynote}{Group key used in a multipart group}{Give each member its own key.}%
+    \fi
+    \TNsingletrue\TNentry{\thelogicentry}\TNheading}{%
+    \ifnum\value{condition}=0 \TNentry{\thelogicentry}\TNheading\par\nobreak\fi
+    \refstepcounter{condition}\TNlabel{#1}{\TNname}\TNwiden{\thecondition}\TNentry{\thecondition}}}
 \newcommand{\Let}[2]{\TNpremiselabel{#1}\TNword{Let}{#2}}
 \newcommand{\Suppose}[2]{\TNpremiselabel{#1}\TNword{Suppose}{#2}}
 % Typeset each half once. Allow a line break after the comma, keeping
 % the two halves on the same page and each keyword with its formula.
 \newcommand{\TNforlet}[3]{%
   \raggedright\interlinepenalty=10000\relax
-  \settowidth{\TNmeasure}{\textbf{For}\space}%
-  \advance\hangindent by \TNmeasure\hangafter=1\relax
-  \mbox{\textbf{For} \(#2\),}\space
-  \mbox{\textbf{let} \(\TNmath{#3}\)}%
-  \ifstrempty{#1}{}{\hfill\quad #1}\par}
+  \TNline{For}{\mbox{\textbf{For} \(#2\),}\space
+    \mbox{\textbf{let} \(\TNmath{#3}\)}%
+    \ifstrempty{#1}{}{\hfill\quad #1}}}
 \newcommand{\ForLet}[3]{%
-  \begingroup\TNpremiselabel{#1}\TNforlet{}{#2}{#3}\endgroup}
+  \TNpremiselabel{#1}\begingroup\TNforlet{}{#2}{#3}\endgroup}
 \newcommand{\Define}[2]{%
   \TNnumber{D}{#1}{}\begingroup\TNentry{\thelogicentry}%
   \renewcommand{\TNparttarget}[1]{\phantomsection

@@ -3,7 +3,9 @@
     {"key": "space", "members": ["space"]},
     {"key": "map", "members": ["self", "factor", "rate"], "entries": ["self", "residual", "factor", "rate"]},
     {"key": "fixed", "members": ["point", "invariance"]},
-    {"key": "window", "members": ["interval", "bound"]}
+    {"key": "path", "members": ["path"]},
+    {"key": "window", "members": ["interval", "bound"]},
+    {"key": "vanishing", "members": ["vanishing"]}
   ],
   "entries": {
     "space":     {"introduces": ["X", "d"], "needs": []},

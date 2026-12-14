@@ -16,11 +16,11 @@ Model-generated proofs often say “under suitable conditions” without listing
 
 ## What a reader should be able to check
 
-In A4, `Let` declares $p\in X$ and `Suppose` requires $T(p)=p$. Each has its own label within the same assumption group. `Define` gives a formula for new notation, as in D3.
+Every A entry belongs to a named assumption group. In A4 (Fixed point), `Let` declares $p\in X$ and `Suppose` requires $T(p)=p$. Each has its own label within the same assumption group. `Define` gives a formula for new notation, as in D3.
 
-In A6, `For` $i\in\mathbb{N}_0$, `let` $x_i\in X$ declares one given sequence. Only the sequence remains in scope. The [template guide](template/README.md#indexed-families) also shows joint and dependent index domains.
+In A6 (Iterate sequence), `For` $i\in\mathbb{N}_0$, `let` $x_i\in X$ declares one given sequence. Only the sequence remains in scope. The group has one member, so A6 needs no letter. The [template guide](template/README.md#indexed-families) also shows joint and dependent index domains.
 
-In Theorem 2 on page 2 of the [example](template/theory_note_template.pdf), the unnumbered `Premises` line lists the data and hypotheses both parts use. Click `(*)` in either part to return to that list. Part (a) adds A8 for a finite interval bound. Part (b) adds A9 for convergence.
+In Theorem 2 on page 2 of the [example](template/theory_note_template.pdf), the unnumbered `Premises` line lists the data and hypotheses both parts use. Click `(*)` in either part to return to that list. Part (a) adds A8 (Local error bounds). Part (b) adds A9 (Vanishing errors).
 
 On page 3 the proof of (b) derives the required bound on each tail interval before invoking (a). This distinction matters whenever a proof uses an earlier result without taking all its premises as additional hypotheses.
 

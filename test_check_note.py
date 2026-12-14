@@ -68,8 +68,8 @@ class TemplateChecks(unittest.TestCase):
         note = audit_note(TEX, DATA)
         self.assertEqual(note.labels["point"], ("A4(a)", "Fixed point"))
         self.assertEqual(note.labels["invariance"], ("A4(b)", "Fixed point"))
-        self.assertEqual(note.labels["path"], ("A6", ""))
-        self.assertEqual(note.labels["vanishing"], ("A9", ""))
+        self.assertEqual(note.labels["path"], ("A6", "Iterate sequence"))
+        self.assertEqual(note.labels["vanishing"], ("A9", "Vanishing errors"))
         self.assertEqual(note.conditions["point"], {"space", "point"})
         self.assertEqual(note.conditions["invariance"], {"space", "self", "point", "invariance"})
         self.assertEqual(note.conditions["rate"], {"space", "self", "factor", "rate"})
@@ -92,6 +92,37 @@ class TemplateChecks(unittest.TestCase):
             (r"\ProofLine{Let}", r"\Let{parameter}"),
             (r"\EntryRef{vanishing}", r"\EntryRef{interval}"),
         ])
+
+    def test_named_groups_in_both_statement_sections(self):
+        # Check the source itself, without relying on a manifest mismatch.
+        for heading in [r"\begin{theorem}{Finite intervals", r"\begin{lemma}{Variation"]:
+            self.assertIn(heading, TEX)
+            for entry in [r"\Let{extra}{u\in X}", r"\ForLet{extra}{i\in X}{u_i\in X}",
+                          r"\Suppose{extra}{X\ne\varnothing}"]:
+                with self.subTest(heading=heading, entry=entry):
+                    group = r"\begin{assumption}{Extra data}{extra}" + entry + r"\end{assumption}"
+                    source = TEX.replace(heading, group + "\n" + heading)
+                    note = audit_note(source)
+                    self.assertEqual(note.labels["extra"], ("A10", "Extra data"))
+                    self.assertEqual(note.groups["extra"]["members"], ["extra"])
+                    with self.assertRaisesRegex(ValueError, "named assumption"):
+                        audit_note(source.replace(group, entry))
+                    for bad in ["{}", "{   }"]:
+                        with self.assertRaises(ValueError):
+                            audit_note(source.replace("{Extra data}", bad))
+                    with self.assertRaises(ValueError):
+                        audit_note(source.replace("{Extra data}{extra}", "{Extra data}{other}"))
+
+    def test_orphan_rejected_even_with_a_matching_old_manifest(self):
+        old = copy.deepcopy(DATA)
+        old["groups"] = [g for g in old["groups"] if g["key"] != "path"]
+        source = re.sub(r"\\begin\{assumption\}\{Iterate sequence\}\{path\}\s*"
+                        + re.escape(PATH) + r"\s*\\end\{assumption\}", lambda _: PATH, TEX)
+        self.assertNotEqual(source, TEX)
+        with self.assertRaisesRegex(ValueError, "named assumption"):
+            check_rows(source, old)
+        with self.assertRaisesRegex(ValueError, "named assumption"):
+            check_proofs(source)
 
     def test_declaration_subjects_and_types(self):
         for expr, expected in [
@@ -208,7 +239,9 @@ class TemplateChecks(unittest.TestCase):
   \ForLet{middle}{i\in I}{J_i\ \text{be a set}}
   \ForLet{inner}{i\in I, j\in J_i}{K_{i,j}\ \text{be a set}}
 \end{assumption}
-\ForLet{array}{i\in I, j\in J_i, k\in K_{i,j}}{a_{i,j,k}\in\mathbb{R}}
+\begin{assumption}{Indexed array}{array}
+  \ForLet{array}{i\in I, j\in J_i, k\in K_{i,j}}{a_{i,j,k}\in\mathbb{R}}
+\end{assumption}
 \begin{lemma}{Nonnegative squares}{squares}
   \Premises{domains,array}
   \Conclusion[positive]{\forall i\in I\ \forall j\in J_i\ \forall k\in K_{i,j}\colon a_{i,j,k}^2\ge 0}
@@ -220,7 +253,8 @@ class TemplateChecks(unittest.TestCase):
 \end{noteproof}
 \end{document}"""
         data = {
-            "groups": [{"key": "domains", "members": ["outer", "middle", "inner"]}],
+            "groups": [{"key": "domains", "members": ["outer", "middle", "inner"]},
+                       {"key": "array", "members": ["array"]}],
             "entries": {
                 "outer": {"introduces": ["I"], "needs": []},
                 "middle": {"introduces": ["J"], "needs": ["outer"]},
@@ -232,6 +266,7 @@ class TemplateChecks(unittest.TestCase):
         }
         note = audit_note(tex, data)
         self.assertEqual(note.labels["inner"], ("A1(c)", "Domains"))
+        self.assertEqual(note.labels["array"], ("A2", "Indexed array"))
         self.assertEqual(set(note.symbols), {"I", "J", "K", "a"})
         self.assertEqual(check_rows(tex, data)["squares"], list(data["entries"]))
         with self.assertRaisesRegex(ValueError, "missing prerequisites"):

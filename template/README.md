@@ -6,13 +6,13 @@ Keep the class, source and manifest together. Replace the title and content. Pre
 
 ## Numbering and navigation
 
-Declarations and hypotheses both take A numbers. They share one sequence with definitions (D). An assumption group takes one A number with lettered members. An intervening definition takes the next D number without interrupting the member letters. Theorems, corollaries, lemmas, propositions and counterexamples share a second sequence. Both start at 1 and run across sections and parts. Use keys for references. The class supplies display numbers and repeated group names.
+Every declaration and hypothesis in either statement section belongs to a named assumption group. Its A number shares a sequence with definitions (D). A single member uses the group number alone. The class places a short single member beside its heading and moves longer content below it. Multiple members take letters. An intervening definition takes the next D number without interrupting the member letters. Theorems, corollaries, lemmas, propositions and counterexamples share a second sequence. Both start at 1 and run across sections and parts. Use keys for references. The class supplies display numbers and repeated group names.
 
 Keep titles with the first line of content. Let front matter span pages and repeat table headings. Check that the contents and bookmarks follow the reading order. The contents show each part's page range, the main result numbers and both proof divisions when present.
 
 ## Declarations and hypotheses
 
-Put related data and conditions together before first use. In A4, `point` declares a given point. The separate entry `invariance` requires it to be fixed.
+Enclose every statement-level `\Let`, `\ForLet` and `\Suppose` in an `assumption` environment. Group related data and conditions by object, scope and use. In A4, `point` declares a given point. The separate entry `invariance` requires it to be fixed.
 
 ```tex
 \begin{assumption}{Fixed point}{fixed}
@@ -23,21 +23,23 @@ Put related data and conditions together before first use. In A4, `point` declar
 
 Use `fixed` in the premise list when both members are needed. Use `point` alone when only the given point is needed. An existence hypothesis such as `\Suppose{existence}{\exists p \in X \colon T(p) = p}` binds `p` locally. It provides no named point for later entries.
 
-When migrating a mixed `\Suppose`, move the free data into `\Let` or `\ForLet`. Keep the original domains, quantifier order and witness dependencies. Update references, the manifest and the audit after splitting the entry.
+To migrate a former standalone A entry, wrap it in a named group with the same key, add that group to the manifest and verify that clause dependencies are unchanged. When migrating a mixed `\Suppose`, move the free data into `\Let` or `\ForLet`. Keep the original domains, quantifier order and witness dependencies. Update references, the manifest and the audit after splitting the entry.
 
 Write `\Let{space}{(X, d)\ \Term{metric}{be a metric space}}` for the typed pair in A1. Use `is` or `are` when asserting a property. The checker accepts `\in`, `\subseteq`, `\colon ... \to`, a registered type or the bare set declaration in [Rule 6](../theory_note_spec.md#6-controlled-language-and-standard-terms).
 
 ### Indexed families
 
-Use `\ForLet{key}{indices}{declaration}` for a given family. A6 is one premise.
+Use `\ForLet{key}{indices}{declaration}` for a given family. A6 (Iterate sequence) is a single premise. Its group and member share the key `path`, so the label is A6 with no letter.
 
 ```tex
-\ForLet{path}{i \in \mathbb{N}_{0}}{x_{i} \in X}
+\begin{assumption}{Iterate sequence}{path}
+  \ForLet{path}{i \in \mathbb{N}_{0}}{x_{i} \in X}
+\end{assumption}
 ```
 
 Only `x` goes in `introduces`. Include the dependencies of both the index domain and the type in `needs`. Bind `i` again in D7. Equivalent alternatives here are `\Let{path}{(x_i)_{i \in \mathbb{N}_0} \in X^{\mathbb{N}_0}}` and `\Let{path}{x \colon \mathbb{N}_0 \to X}`.
 
-Choose the header that preserves the original range. Each example assumes its domains and types have already been introduced.
+Choose the header that preserves the original range. Each line below is a separate example of a member inside a named group with the domains and types already in scope.
 
 ```tex
 \ForLet{square}{i, j \in I}{a_{i,j} \in E}
@@ -72,7 +74,7 @@ In [Theorem 2](theory_note_template.tex), both clauses need A1, A2, A4 and A6. P
 - `\Premises` and `\Conclusion` form one `If …, then …` statement. The equation key in brackets is optional. Omit `\ResultPart` for a single claim. For several clauses, start at `a` and proceed in order. Full lists remain valid in each part.
 - In either statement section, use `\SharedPremises{keys}` once before the first of two or more parts when this saves the reader work. Expand each part's A groups first and take the exact intersection. For example, if only A2(a) is shared, put `self` in the heading and cite `factor,rate` only in parts that also need A2(b,c). Keep both lists in declaration order.
 - With a heading, start every list with `*`. Use `\Premises{*,extra}` for additional premises and `\Premises{*}` for **If** $(\ast)$, **then**. Each star points to this result's heading, including across pages. It cannot be cited in proofs or in another result. Without a heading, omit the star and list the full premises of each clause.
-- Both commands print each available assumption title. In supplementary Lemma 3, `\Premises{space,self}` gives **A1 (Metric data), A2(a) (Contractive map)**. The second link selects only A2(a). The title adds no other members. Untitled entries such as A6 and A9 use numbers alone. Proofs use `\EntryRef` for number-only links.
+- Both commands print the group name after every A number. In supplementary Lemma 3, `\Premises{space,self}` gives **A1 (Metric data), A2(a) (Contractive map)**. The second link selects only A2(a). The title adds no other members. The same rule gives **A6 (Iterate sequence)** and **A9 (Vanishing errors)** for single members. Proofs use `\EntryRef` for number-only links.
 - Use `\Then{formula}` alone in a result box only for a claim with no external premises. Both premise lists must be empty and the manifest must include `"unconditional": true`. In a proof, `Then` marks an inference whose justification must be clear.
 - For (b), take $\eta>0$. By A9, choose $j$ such that $\delta_i\le (1-q)\eta/2$ for all $i\ge j$. For each $n\in\mathbb N_0$, the triple $(k,N,\varepsilon)=(j,n,(1-q)\eta/2)$ meets A8(a) and the bound gives A8(b). Now invoke (a).
 
@@ -83,8 +85,8 @@ In [Theorem 2](theory_note_template.tex), both clauses need A1, A2, A4 and A6. P
 | Front matter | Put `\Source{key}{term}{notation}{source}{definition}{page}{first-entry}` in `sources`. Leave notation empty or enclose it in `\(...\)`. Use `--` for a page range. Follow the table with `\Book{source}{bibliographic data}`. Use `\Term{key}{complete predicate}` in a formula. Omit the table and its heading when there are no registered terms. |
 | Parts | Use `\MainStatements`, optional `\SupplementaryResults`, `\Proofs`, `\MainProofs` and, if needed, `\SupplementaryProofs` in this order. Organize the first two parts with `\section{title}` and subordinate headings. |
 | Entries | Use `\Let{key}{formula}` for given objects, `\Suppose{key}{formula}` for conditions on them and `\Define{key}{formula}` with `:=` for defined notation. The class supplies the final period. |
-| Indexed data | Use `\ForLet{key}{indices}{declaration}` for one A entry or group member and `\ProofForLet[references]{indices}{declaration}` in a proof. |
-| Assumptions | Use `\begin{assumption}{short title}{group-key}` and `\end{assumption}`. In a singleton group, reuse the group key for `\Let`, `\ForLet` or `\Suppose`. Otherwise give each member a separate key. A `\Define` may appear between members, as in A2(a), D3, A2(b). |
+| Indexed data | Use `\ForLet{key}{indices}{declaration}` for one group member and `\ProofForLet[references]{indices}{declaration}` in a proof. |
+| Assumptions | A group needs a short, nonempty name. Use `\begin{assumption}{short title}{group-key}` and `\end{assumption}`. In a singleton group, reuse the group key for `\Let`, `\ForLet` or `\Suppose`. Otherwise give each member a separate key. A `\Define` may appear between members, as in A2(a), D3, A2(b). |
 | Results | The environments `theorem`, `corollary`, `proposition`, `lemma` and `counterexample` take `{short title}{result-key}`. Citing a whole group includes every A member. Cite individual keys for a subset. |
 | Premises | An optional `\SharedPremises{keys}` supplies the local `(*) Premises` line. Each conditional part uses `\Premises{keys}` followed by `\Conclusion[equation-key]{formula}`. Include `*` first exactly when the heading is present. |
 | Proofs | Use `\begin{noteproof}{result-key}` and `\end{noteproof}`. Match each statement clause with `\ProofPart{a}`, etc. The counter for `\Step` runs through the proof. The role in `\ProofLine[references]{role}{formula}` is `Let`, `Suppose`, `Define`, `Then` or `Case`. Local parameters take no A number. Use `\ProofDisplay[references]{formula}` or `\ProofAligned[references]{aligned content}` for displayed inferences. |
@@ -92,7 +94,7 @@ In [Theorem 2](theory_note_template.tex), both clauses need A1, A2, A4 and A6. P
 
 ## Multiline formulas
 
-Keep one logical entry in one command. For an unlabelled formula on several rows, enclose the entire formula in `\FormulaRows{...}`. Separate the rows with `\\` at mathematical boundaries. For example, A8(a) can also be set on two rows.
+Keep one logical entry in one command. For an unlabelled formula on several rows, enclose the entire formula in `\FormulaRows{...}`. Separate the rows with `\\` at mathematical boundaries. For example, inside A8 you can set member (a) on two rows.
 
 ```tex
 \Let{interval}{\FormulaRows{
@@ -141,8 +143,8 @@ The earlier source tuple `{Ziemer 2017}{3.24}{40--41}` is also valid with the co
 
 Trace dependencies from the mathematical statements and proofs. Maintain the manifest separately, in declaration order.
 
-- `groups` gives the `key` and A `members` of each group. When definitions intervene, add `entries` in the exact order inside the box, including D entries. Maintain the group title only in the source.
-- `entries` maps every A member, standalone A entry and D entry to `introduces` and `needs`. Record the new free symbols for `Let` and `For …, let`, an empty list for `Suppose` and the new notation for `Define`. Record just the base symbol, for example `"\\delta"` in JSON for $\delta_i$. Bind the index separately. List all direct dependencies in `needs`.
+- `groups` lists every named group in order, including single members such as `{"key": "path", "members": ["path"]}`. Each A entry must occur in exactly one group. When definitions intervene, add `entries` in the exact order inside the box, including D entries. Maintain the group title only in the source.
+- `entries` maps every A member and D entry to `introduces` and `needs`. Record the new free symbols for `Let` and `For …, let`, an empty list for `Suppose` and the new notation for `Define`. Record just the base symbol, for example `"\\delta"` in JSON for $\delta_i$. Bind the index separately. List all direct dependencies in `needs`.
 - Each record in `clauses` has a unique `name`, such as `iteration:b`. For `references`, merge the heading keys and that part's additional keys in declaration order. Keep separately cited members separate. For `premises`, give the complete list of individual A members independently required by the clause. Neither list contains `*`. Trace dependencies through D entries without listing them as premises.
 
 The example prints 11 A references (3 in Theorem 1, 4 shared and 1 per part in Theorem 2, 2 in Lemma 3) and 2 `(*)` links. Restoring each list and expanding its groups gives 6, 9, 8 and 2 member uses respectively, 25 in all. Lemma 3 requires no contraction constant.
@@ -251,7 +253,7 @@ For a requested statements-only edition or a regression check, run `pdflatex -no
 
 Run `python -B template/check_layout.py` from the repository root with pdfLaTeX and `pdfplumber` available. The layout tests compile temporary fixtures and a copy of the example with a longer assumption title. They check baselines, row spacing, hanging indents, punctuation, named premises in both statement sections, supplementary link targets and number-only proof references. They also check that `(*)` reaches the right list across pages and in adjacent results. The standard source checks require only Python.
 
-1. Run `python -B -m unittest -v`. Check that the negative cases cover missing clause labels, duplicate `If` lines, inherited assumptions, incorrect group expansion, undeclared indices, self-reference, missing proofs, cycles and invalid sources. In a temporary copy, remove `\ResultPart{b}` and verify that LaTeX stops at the second `If`.
+1. Run `python -B -m unittest -v`. Check that the negative cases cover missing clause labels, duplicate `If` lines, inherited assumptions, ungrouped or unnamed premises, incorrect group expansion, undeclared indices, self-reference, missing proofs, cycles and invalid sources. In a temporary copy, remove `\ResultPart{b}` and verify that LaTeX stops at the second `If`.
 2. Inspect fonts, margins, headers, contents, bookmarks, parts and numbering in the PDF. Test repeated table headers, frame breaks, heading placement, the widest labels and long formulas. Check each [multiline formula](#multiline-formulas) for an isolated first row, ambiguous clause ownership or a floating or duplicate period. Check the clearance between subscripts and superscripts on consecutive lines. Rename a group once and check every reference after recompilation.
 3. In a temporary copy narrow the text block and lengthen a group name. Keep each number with the first word, and the final word with `then`. Continuation lines must align with the first A label. Count a wrapped link once and verify each segment against its destination. Check groups, members, definitions, results, clauses, proofs, equations, sources and first uses.
 4. Compare the full, standalone and statements-only editions. Preserve the [fixed guide](../theory_note_spec.md#fixed-reading-guide) exactly. Record the tested versions, builds and checks.

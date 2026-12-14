@@ -7,7 +7,7 @@
 
 \medskip
 \section*{How to read this note}
-\noindent Data and hypotheses (A) share a counter with definitions (D). In the full note, click a result title for its proof.
+\noindent Named assumption groups (A) and definitions (D) share a counter. Full notes link result titles to proofs.
 \par\medskip
 \begingroup
 \renewcommand{\arraystretch}{1.15}
@@ -70,7 +70,9 @@ In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
   \FormulaPart{a}{\mathbb{N}_{0} := \{0, 1, 2, \ldots\}}
   \FormulaPart{b}{\forall t \in [0, 1) \colon t^{0} := 1,\\
     \forall n \in \mathbb{N}_{0} \colon t^{n + 1} := t\,t^{n}}}}
-\ForLet{path}{i \in \mathbb{N}_{0}}{x_{i} \in X}
+\begin{assumption}{Iterate sequence}{path}
+  \ForLet{path}{i \in \mathbb{N}_{0}}{x_{i} \in X}
+\end{assumption}
 \Define{defect}{\forall i \in \mathbb{N}_{0} \colon
   \delta_{i} := d(x_{i + 1}, T(x_{i}))}
 
@@ -79,7 +81,9 @@ In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
   \Suppose{bound}{\forall i \in \mathbb{N}_{0} \colon
     k \le i < k + N \Longrightarrow \delta_{i} \le \varepsilon}
 \end{assumption}
-\Suppose{vanishing}{\lim_{i \to \infty}\delta_{i} = 0}
+\begin{assumption}{Vanishing errors}{vanishing}
+  \Suppose{vanishing}{\lim_{i \to \infty}\delta_{i} = 0}
+\end{assumption}
 
 \begin{theorem}{Finite intervals and convergence}{iteration}
   \SharedPremises{space,map,fixed,path}

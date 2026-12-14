@@ -156,21 +156,26 @@ class Layout(unittest.TestCase):
 \begin{document}
 \pagestyle{empty}
 \MainStatements
-\ForLet{pair}{(i,j)\in J}{x_{i,j}\in X}
+\begin{assumption}{Pairs}{pair}
+  \ForLet{pair}{(i,j)\in J}{x_{i,j}\in X}
+\end{assumption}
 \begin{assumption}{Maps}{maps}
   \ForLet{grid}{i\in I,\ j\in J_i}{\FormulaRows{f_{i,j}\colon X\to Y,\\g_{i,j}\colon Y\to Z}}
   \Suppose{property}{Z=Y}
 \end{assumption}
 \ProofForLet[\EntryRef{pair}, \EntryRef{grid}]{k\in K}{u_k\in U}
 \noindent\begin{minipage}{19em}
-\ForLet{wide}{(i,j,k)\in I\times J\times K}{
-  \FormulaRows{v_{i,j,k}\colon X\times Y\to Z,\\w_{i,j,k}\colon X\to Y}}
+\begin{assumption}{Families}{wide}
+  \ForLet{wide}{(i,j,m)\in I\times J\times M}{
+    \FormulaRows{v_{i,j,m}\colon X\times Y\to Z,\\w_{i,j,m}\colon X\to Y}}
+\end{assumption}
 \ProofForLet{(i,j,k)\in I\times J\times K}{u_{i,j,k}\colon X\times Y\times W\to Z}
 \end{minipage}
 \end{document}
 """
         with tempfile.TemporaryDirectory() as folder:
             path, aux = self.compile_fixture(folder, source)
+            self.assertIn(r"\newlabel{tn:pair}{{A1}{1}{Pairs}", aux)
             self.assertIn(r"\newlabel{tn:grid}{{A2(a)}{1}{Maps}", aux)
             targets = dict(re.findall(
                 r"\\newlabel\{tn:([^{}]+)\}\{\{[^{}]*\}\{1\}\{[^{}]*\}\{([^{}]+)\}", aux))
@@ -184,14 +189,15 @@ class Layout(unittest.TestCase):
 
         self.assertEqual(sum(text.count(".") for text, _ in rows), 6)
         lines = dict(rows)
-        self.assertIn("A1For(i,j)∈J,letx∈X.", lines)
+        self.assertIn("A1Assumption(Pairs)For(i,j)∈J,letx∈X.", lines)
+        self.assertIn("A3Assumption(Families)", lines)
         self.assertIn("A2(b)SupposeZ=Y.", lines)
         self.assertIn("Fork∈K,letu∈U.A1,A2(a)", lines)
         # The comma is the break point. A wrapped "let" starts under
         # the first index, and subsequent objects share a common column.
         for first, symbol, continuation in [
             ("A2(a)Fori∈I,j∈J,letf:X→Y,", "f", "g:Y→Z."),
-            ("A3For(i,j,k)∈I×J×K,", "(", "letv:X×Y→Z,"),
+            ("For(i,j,m)∈I×J×M,", "(", "letv:X×Y→Z,"),
             ("letv:X×Y→Z,", "v", "w:X→Y."),
             ("For(i,j,k)∈I×J×K,", "(", "letu:X×Y×W→Z."),
         ]:
@@ -209,9 +215,10 @@ class Layout(unittest.TestCase):
             with pdfplumber.open(path) as pdf:
                 text = " ".join(" ".join(p.extract_text().split()) for p in pdf.pages)
                 self.assertIn("Let (X,d) be a metric space.", text)
-                self.assertIn(f"(∗) Premises A1 (Metric data), A2 ({title}), A4 (Fixed point), A6.", text)
+                self.assertIn(f"(∗) Premises A1 (Metric data), A2 ({title}), A4 (Fixed point), "
+                              "A6 (Iterate sequence).", text)
                 self.assertIn("(a) If (∗), A8 (Local error bounds), then", text)
-                self.assertIn("(b) If (∗), A9, then", text)
+                self.assertIn("(b) If (∗), A9 (Vanishing errors), then", text)
                 self.assertIn(f"If A1 (Metric data), A2(a) ({title}), then", text)
                 self.assertIn("Lemma 3. Then A1, A2(a), D3", text)
 
@@ -219,6 +226,20 @@ class Layout(unittest.TestCase):
                 # must link to the cited member, even when the title wraps.
                 labels = {key: (int(page), target) for key, page, target in re.findall(
                     r"\\newlabel\{([^{}]+)\}\{\{[^{}]*\}\{(\d+)\}\{[^{}]*\}\{([^{}]+)\}", aux)}
+                # Each singleton uses its group number exactly once. The whole
+                # named link must land on the corresponding assumption box.
+                for key, number, name in [("path", "A6", "Iterate sequence"),
+                                          ("vanishing", "A9", "Vanishing errors")]:
+                    self.assertIn(f"{number} Assumption ({name})", text)
+                    self.assertNotIn(number + "(a)", text)
+                    target = labels["tn:" + key][1]
+                    words = []
+                    for page in pdf.pages[:labels["zone:proofs"][0] - 1]:
+                        for link in page.annots:
+                            if link["data"].get("A", {}).get("D") in (target, target.encode()):
+                                words.append(page.crop((link["x0"], link["top"],
+                                                        link["x1"], link["bottom"])).extract_text())
+                    self.assertIn(f"{number} ({name})", " ".join(" ".join(words).split()))
                 page = pdf.pages[labels["res:variation"][0] - 1]
                 start = max(w["top"] for w in page.extract_words() if w["text"] == "If") - 4
                 keys = ("tn:space", "tn:self")
@@ -233,6 +254,26 @@ class Layout(unittest.TestCase):
                     if not found or target != found[-1]:
                         found.append(target)
                 self.assertEqual(found, expected)
+
+    def test_invalid_assumption_groups(self):
+        start = r"\documentclass{theorynote}\begin{document}\MainStatements"
+        group = r"\begin{assumption}{Data}{data}"
+        end = r"\end{assumption}"
+        one = r"\ForLet{data}{i\in I}{x_i\in X}"
+        first = r"\Let{point}{x\in\mathbb{R}}"
+        last = r"\Suppose{positive}{x>0}"
+        for body, error in [
+            (first, b"Ungrouped premise"),
+            (one, b"Ungrouped premise"),
+            (group + one + end + r"\SupplementaryResults" + last, b"Ungrouped premise"),
+            (group.replace("{Data}", "{  }") + one + end, b"Missing assumption title"),
+            (group + end, b"Empty or mislabelled"),
+            (group + first + end, b"Empty or mislabelled"),
+            (group + one + last + end, b"Extra member"),
+            (group + first + one + end, b"Group key used"),
+        ]:
+            with self.subTest(body=body), tempfile.TemporaryDirectory() as folder:
+                self.compile_fixture(folder, start + body + r"\end{document}", reject=error)
 
     def test_local_premise_links(self):
         # The first result continues on another page. A second result and a
@@ -301,7 +342,8 @@ class Layout(unittest.TestCase):
         first = r"\ResultPart{a}\Premises{*}\Conclusion{x=x}"
         second = r"\ResultPart{b}\Premises{*}\Conclusion{x=x}"
         start = (r"\documentclass{theorynote}\def\StatementsOnly{1}\begin{document}"
-                 r"\MainStatements\Let{value}{x\in\mathbb{R}}\begin{lemma}{Identity}{test}")
+                 r"\MainStatements\begin{assumption}{Data}{value}\Let{value}{x\in\mathbb{R}}"
+                 r"\end{assumption}\begin{lemma}{Identity}{test}")
         for body, error in [
             (first + second, b"Misplaced *"),
             (r"\SharedPremises{}" + first + second, b"Empty premise"),

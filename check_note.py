@@ -590,13 +590,15 @@ class Audit:
     def declare(self, c):
         name, expr = c.args[0], c.args[-1]
         kind = c.name
+        require(kind not in PREMISE_ROLES or self.group,
+                f"{name}: put {kind} inside a named assumption group")
         require(not self.result and not self.proof and key(name) not in self.entries and
                 (name not in self.groups or name == self.group), f"invalid or duplicate entry {name}")
         self.entries[name] = kind
         self.order[name] = len(self.entries)
         if self.group:
             self.group_items.append(name)
-        if self.group and kind in PREMISE_ROLES:
+        if kind in PREMISE_ROLES:
             self.members.append(name)
             if name != self.group:
                 suffix = chr(96+len(self.members))
@@ -604,7 +606,7 @@ class Audit:
                 self.labels[name] = (base + f"({suffix})", group_title)
         else:
             self.number += 1
-            self.labels[name] = (("A" if kind in PREMISE_ROLES else "D") + str(self.number), "")
+            self.labels[name] = ("D" + str(self.number), "")
         self.formula(expr, name, kind, indices=c.args[1] if kind == "ForLet" else None)
 
     def open_group(self, label, group):
