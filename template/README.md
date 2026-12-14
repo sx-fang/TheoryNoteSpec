@@ -16,16 +16,24 @@ Put related data and conditions together before first use. In A4, `point` declar
 
 ```tex
 \begin{assumption}{Fixed point}{fixed}
-  \Introduce{point}{p \in X}
+  \Let{point}{p \in X}
   \Suppose{invariance}{T(p) = p}
 \end{assumption}
 ```
 
 Use `fixed` in the premise list when both members are needed. Use `point` alone when only the given point is needed. An existence hypothesis such as `\Suppose{existence}{\exists p \in X \colon T(p) = p}` binds `p` locally. It provides no named point for later entries.
 
-When migrating a mixed `\Suppose`, move the free data into `\Introduce`. Keep the original domains, quantifier order and witness dependencies. Update references, the manifest and the audit after splitting the entry.
+When migrating a mixed `\Suppose`, move the free data into `\Let`. Keep the original domains, quantifier order and witness dependencies. Update references, the manifest and the audit after splitting the entry.
 
-The checker reads simple names, lists, typed tuples and indexed families. Use `\in`, `\subseteq`, `\colon ... \to`, a registered type or the bare set declaration in [Rule 6](../theory_note_spec.md#6-controlled-language-and-standard-terms). For `\forall i \in I \colon x_i \in X`, record `x` alone as new. Check separately that the chosen type preserves the original range and carries no hidden hypothesis.
+Write `\Let{space}{(X, d)\ \Term{metric}{be a metric space}}` for the typed pair in A1. Use `is` or `are` when asserting a property. For an indexed input, name the entire object as in A6.
+
+```tex
+\Let{path}{(x_{i})_{i \in \mathbb{N}_{0}} \in X^{\mathbb{N}_{0}}}
+```
+
+Only `x` goes in `introduces`. The index `i` is local. An equivalent map declaration is `\Let{path}{x \colon \mathbb{N}_{0} \to X}`. When the target depends on the index, retain that dependence, for example with $(x_i)_{i\in I}\in\prod_{i\in I}X_i$ for a given family in the specified product. A quantified condition on existing data stays in `\Suppose`. A pointwise definition stays in `\Define`. Never prefix a quantified clause or a shared quantifier block with `Let`.
+
+The checker reads simple names, lists, typed tuples and indexed families. Use `\in`, `\subseteq`, `\colon ... \to`, a registered type or the bare set declaration in [Rule 6](../theory_note_spec.md#6-controlled-language-and-standard-terms). Check separately that the chosen type preserves the original range and carries no hidden hypothesis.
 
 ## One implication per clause
 
@@ -44,6 +52,7 @@ In [Theorem 2](theory_note_template.tex), clause (a) uses A8, including both the
 ```
 
 - `\Premises` and `\Conclusion` form one `If …, then …` statement. The equation key in brackets is optional. Omit `\ResultPart` for a single claim. For several clauses, start at `a` and proceed in order. Repeat every shared premise.
+- In both statement sections, `\Premises` automatically prints each available assumption title. In supplementary Lemma 3, `\Premises{space,self}` gives **A1 (Metric data), A2(a) (Contractive map)**. The second link selects only A2(a). The title adds no other members. Untitled entries such as A6 and A9 use numbers alone. Proofs use `\EntryRef` for number-only links.
 - Use `\Then{formula}` alone in a result box only for a claim with no external premises. Both premise lists must be empty and the manifest must include `"unconditional": true`. In a proof, `Then` marks an inference whose justification must be clear.
 - For (b), take $\eta>0$. By A9, choose $j$ such that $\delta_i\le (1-q)\eta/2$ for all $i\ge j$. For each $n\in\mathbb N_0$, the triple $(k,N,\varepsilon)=(j,n,(1-q)\eta/2)$ meets A8(a) and the bound gives A8(b). Now invoke (a).
 
@@ -53,10 +62,10 @@ In [Theorem 2](theory_note_template.tex), clause (a) uses A8, including both the
 |---|---|
 | Front matter | Put `\Source{key}{term}{notation}{source}{definition}{page}{first-entry}` in `sources`. Leave notation empty or enclose it in `\(...\)`. Use `--` for a page range. Follow the table with `\Book{source}{bibliographic data}`. Use `\Term{key}{complete predicate}` in a formula. Omit the table and its heading when there are no registered terms. |
 | Parts | Use `\MainStatements`, optional `\SupplementaryResults`, `\Proofs`, `\MainProofs` and, if needed, `\SupplementaryProofs` in this order. Organize the first two parts with `\section{title}` and subordinate headings. |
-| Entries | Use `\Introduce{key}{formula}` for given objects, `\Suppose{key}{formula}` for conditions on them and `\Define{key}{formula}` with `:=` for defined notation. The class supplies the final period. |
-| Assumptions | Use `\begin{assumption}{short title}{group-key}` and `\end{assumption}`. In a singleton group, reuse the group key for `\Introduce` or `\Suppose`. Otherwise give each member a separate key. A `\Define` may appear between members, as in A2(a), D3, A2(b). |
+| Entries | Use `\Let{key}{formula}` for given objects, `\Suppose{key}{formula}` for conditions on them and `\Define{key}{formula}` with `:=` for defined notation. The class supplies the final period. |
+| Assumptions | Use `\begin{assumption}{short title}{group-key}` and `\end{assumption}`. In a singleton group, reuse the group key for `\Let` or `\Suppose`. Otherwise give each member a separate key. A `\Define` may appear between members, as in A2(a), D3, A2(b). |
 | Results | The environments `theorem`, `corollary`, `proposition`, `lemma` and `counterexample` take `{short title}{result-key}`. Citing a whole group includes every A member. Cite individual keys for a subset. |
-| Proofs | Use `\begin{noteproof}{result-key}` and `\end{noteproof}`. Match each statement clause with `\ProofPart{a}`, etc. The counter for `\Step` runs through the proof. The role in `\ProofLine[references]{role}{formula}` is `Introduce`, `Suppose`, `Define`, `Then` or `Case`. Local parameters take no A number. Use `\ProofDisplay[references]{formula}` or `\ProofAligned[references]{aligned content}` for displayed inferences. |
+| Proofs | Use `\begin{noteproof}{result-key}` and `\end{noteproof}`. Match each statement clause with `\ProofPart{a}`, etc. The counter for `\Step` runs through the proof. The role in `\ProofLine[references]{role}{formula}` is `Let`, `Suppose`, `Define`, `Then` or `Case`. Local parameters take no A number. Use `\ProofDisplay[references]{formula}` or `\ProofAligned[references]{aligned content}` for displayed inferences. |
 | Justifications | Separate references with commas. Use `\EntryRef{entry}`, `\ResultRef{result}`, `\PartRef{result}{letter}`, `\StepRef{earlier-step-in-this-clause}`, `\EqRef{equation-in-this-clause}` or `\Basis{short name}{source}{locator}`. Cite the specific clause of a multipart result. |
 
 ## Multiline formulas
@@ -64,12 +73,12 @@ In [Theorem 2](theory_note_template.tex), clause (a) uses A8, including both the
 Keep one logical entry in one command. For an unlabelled formula on several rows, enclose the entire formula in `\FormulaRows{...}`. Separate the rows with `\\` at mathematical boundaries. For example, A8(a) can also be set on two rows.
 
 ```tex
-\Introduce{interval}{\FormulaRows{
+\Let{interval}{\FormulaRows{
   k, N \in \mathbb{N}_{0},\\
   \varepsilon \in [0, \infty)}}
 ```
 
-- Use `\FormulaRows` in `\Introduce`, `\Suppose`, `\Define`, `\Then`, `\Conclusion`, `\ProofLine` and `\ProofDisplay`. Inline numbers and logical keywords share the first row's baseline. Continuations start under the first symbol. For a displayed conclusion, keep the equation number beside the whole block.
+- Use `\FormulaRows` in `\Let`, `\Suppose`, `\Define`, `\Then`, `\Conclusion`, `\ProofLine` and `\ProofDisplay`. Inline numbers and logical keywords share the first row's baseline. Continuations start under the first symbol. For a displayed conclusion, keep the equation number beside the whole block.
 - Within a single entry, use `\ClauseBreak` in place of `\\` before a new subdivision that needs more separation. This changes only the gap. Independent conclusions still require separate `\ResultPart` commands. The class sets line spacing for statements and proofs, including extra clearance for indices. Do not set row heights or insert blank rows.
 - The class adds one period after the last expression. If the formula ends in `cases`, the period follows the last branch. Keep `cases`, `pmatrix` and `bmatrix` inside their mathematical rows. Their internal alignment marks and breaks belong to that object.
 - To migrate an outer `aligned` or `lgathered` block, replace the environment with `\FormulaRows` and remove outer alignment marks, manual indentation and the final period. For aligned proof calculations use `\ProofAligned` directly with `&` and `\\`. Never nest `\FormulaRows` or end it with a break.
@@ -111,7 +120,7 @@ The earlier source tuple `{Ziemer 2017}{3.24}{40--41}` is also valid with the co
 Trace dependencies from the mathematical statements and proofs. Maintain the manifest separately, in declaration order.
 
 - `groups` gives the `key` and A `members` of each group. When definitions intervene, add `entries` in the exact order inside the box, including D entries. Maintain the group title only in the source.
-- `entries` maps every A member, standalone A entry and D entry to `introduces` and `needs`. Record the new free symbols for `Introduce`, an empty list for `Suppose` and the new notation for `Define`. Record just the base symbol, for example `"\\delta"` in JSON for $\delta_i$. Bind the index separately. List all direct dependencies in `needs`.
+- `entries` maps every A member, standalone A entry and D entry to `introduces` and `needs`. Record the new free symbols for `Let`, an empty list for `Suppose` and the new notation for `Define`. Record just the base symbol, for example `"\\delta"` in JSON for $\delta_i$. Bind the index separately. List all direct dependencies in `needs`.
 - Each record in `clauses` has a unique `name`, such as `iteration:b`. List the expected display keys in `references` and the individual A hypotheses actually needed in `premises`. Trace dependencies through D entries without listing them as premises.
 
 For Theorem 1, Theorem 2(a), Theorem 2(b) and Lemma 3, the printed counts are 3, 5, 5 and 2. The expanded counts are 6, 9, 8 and 2. Lemma 3 uses A1 and A2(a) and requires no contraction constant.
@@ -218,7 +227,7 @@ For a requested statements-only edition or a regression check, run `pdflatex -no
 
 ## Regression checks
 
-For a change to multiline layout, run `python -B template/check_layout.py` from the repository root with pdfLaTeX and `pdfplumber` available. This separate test compiles a two-page fixture in a temporary directory. It checks baselines, row spacing, hanging indents, the shared prefix, the three rows of part (b) and final punctuation, including terminal cases. The standard source checks require only Python.
+Run `python -B template/check_layout.py` from the repository root with pdfLaTeX and `pdfplumber` available. The layout tests compile a two-page fixture and a copy of the example with a longer assumption title in temporary directories. They check baselines, row spacing, hanging indents, punctuation, named premises in both statement sections, supplementary link targets and number-only proof references. The standard source checks require only Python.
 
 1. Run `python -B -m unittest -v`. Check that the negative cases cover missing clause labels, duplicate `If` lines, inherited assumptions, incorrect group expansion, undeclared indices, self-reference, missing proofs, cycles and invalid sources. In a temporary copy, remove `\ResultPart{b}` and verify that LaTeX stops at the second `If`.
 2. Inspect fonts, margins, headers, contents, bookmarks, parts and numbering in the PDF. Test repeated table headers, frame breaks, heading placement, the widest labels and long formulas. Check each [multiline formula](#multiline-formulas) for an isolated first row, ambiguous clause ownership or a floating or duplicate period. Check the clearance between subscripts and superscripts on consecutive lines. Rename a group once and check every reference after recompilation.

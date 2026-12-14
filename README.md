@@ -16,7 +16,7 @@ Model-generated proofs often say “under suitable conditions” without listing
 
 ## What a reader should be able to check
 
-In A4, `Introduce` declares $p\in X$ and `Suppose` requires $T(p)=p$. Each has its own label within the same assumption group. `Define` gives a formula for new notation, as in D3.
+In A4, `Let` declares $p\in X$ and `Suppose` requires $T(p)=p$. Each has its own label within the same assumption group. `Define` gives a formula for new notation, as in D3.
 
 In Theorem 2 on page 2 of the [example](template/theory_note_template.pdf), clause (a) gives an error bound over a finite interval. Clause (b) states convergence. Both list their full premises. Only (a) assumes a bound on the specified interval.
 

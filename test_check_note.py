@@ -78,14 +78,14 @@ class TemplateChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "undeclared"):
             audit_note(extra.replace(r"d(x, p) \le \frac", r"d(x, u) \le \frac"), DATA)
         self.reject([
-            (r"\Introduce{point}", r"\Suppose{point}"),
-            (r"\Introduce{path}", r"\Suppose{path}"),
-            (r"\Suppose{invariance}", r"\Introduce{invariance}"),
-            (r"\Introduce{point}{p \in X}", r"\Introduce{point}{T(p) \in X}"),
-            (r"\Introduce{point}{p \in X}", r"\Introduce{point}{p \in X,\quad T(p) = p}"),
-            (r"\Introduce{factor}{q \in [0, 1)}", r"\Introduce{factor}{q \in [0, 1),\quad q > 0}"),
-            (r"\Introduce{self}{T \colon X \to X}", r"\Introduce{self}{T \colon X}"),
-            (r"\ProofLine{Introduce}", r"\Introduce{parameter}"),
+            (r"\Let{point}", r"\Suppose{point}"),
+            (r"\Let{path}", r"\Suppose{path}"),
+            (r"\Suppose{invariance}", r"\Let{invariance}"),
+            (r"\Let{point}{p \in X}", r"\Let{point}{T(p) \in X}"),
+            (r"\Let{point}{p \in X}", r"\Let{point}{p \in X,\quad T(p) = p}"),
+            (r"\Let{factor}{q \in [0, 1)}", r"\Let{factor}{q \in [0, 1),\quad q > 0}"),
+            (r"\Let{self}{T \colon X \to X}", r"\Let{self}{T \colon X}"),
+            (r"\ProofLine{Let}", r"\Let{parameter}"),
             (r"\EntryRef{vanishing}", r"\EntryRef{interval}"),
         ])
 
@@ -93,35 +93,79 @@ class TemplateChecks(unittest.TestCase):
         for expr, expected in [
             (r"f\colon X\to Y", {"f"}),
             (r"d\in N,\quad U\subseteq R^{d}", {"d", "U"}),
-            (r"\forall l\in M\ \forall n\in I\colon A_{n}^{l}\colon X\to 2^{U}", {"A"}),
-            (r"\forall l\in M\colon U(l)\subseteq V", {"U"}),
-            (r"(X,d)\ \Term{metric}{is a metric space}", {"X", "d"}),
+            (r"A\colon M\times I\times X\to 2^{U}", {"A"}),
+            (r"U\colon M\to 2^{V}", {"U"}),
+            (r"(x_i)_{i\in I}\in X^I", {"x"}),
+            (r"(x_{i})_{i\in I}\in\prod_{i\in I}X_i", {"x"}),
+            (r"x\in\{y\in X\mid\forall i\in I\colon P(y,i)\}", {"x"}),
+            (r"(X,d)\ \Term{metric}{be a metric space}", {"X", "d"}),
             (r"k,N\in I,\\\varepsilon\in[0,1)", {"k","N",r"\varepsilon"}),
         ]:
             with self.subTest(expr=expr):
                 self.assertEqual(declaration_heads(expr, "example"), expected)
         for expr in [r"p", r"\exists p\in X\colon T(p)=p", r"\forall i\in I\colon x_i",
+                     r"\forall l\in M\ \forall n\in I\colon A_{n}^{l}\colon X\to 2^{U}",
+                     r"\forall l\in M\colon U(l)\subseteq V", r"x\in X,\\\forall j\in I\colon z_j\in X",
+                     r"(x_i)_{j\in I}\in X^I", r"(x_i)_{i\in }\in X^I", r"(x_i)_{i\in I}",
                      r"p\in X,\quad T(p)=p", r"x\in X \land P(x)", r"x\in "]:
             with self.subTest(expr=expr), self.assertRaises(ValueError):
                 declaration_heads(expr, "example")
 
-    def test_shared_index_in_an_input_family(self):
-        original = r"\forall i \in \mathbb{N}_{0} \colon x_{i} \in X"
-        families = (r"\FormulaParts{\forall i\in\mathbb{N}_{0}\colon}{"
-                    r"\FormulaPart{a}{x_i\in X}\FormulaPart{b}{z_i\in X}}")
+    def test_let_names_a_family_and_binds_only_its_index(self):
+        original = r"(x_{i})_{i \in \mathbb{N}_{0}} \in X^{\mathbb{N}_{0}}"
+        self.assertIn(original, TEX)
+        self.assertEqual(math_symbols(original, True), {"x", r"\mathbb{N}", "X"})
+        self.assertEqual(math_symbols(r"(x_i)_{i\in I}\in X^I,\quad P(i)", True),
+                         {"x", "I", "X", "P", "i"})
+        self.assertEqual(math_symbols(r"(x_i)_{i\in I(i)}\in X^I", True), {"x", "i", "I", "X"})
+        mapped = TEX.replace(original, r"x\colon\mathbb{N}_{0}\to X")
+        self.assertEqual(audit_note(mapped, DATA).conditions, audit_note(TEX, DATA).conditions)
+        families = (r"\FormulaParts{}{\FormulaPart{a}{" + original +
+                    r"}\FormulaPart{b}{z\colon\mathbb{N}_{0}\to X}}")
         data = copy.deepcopy(DATA)
         data["entries"]["path"]["introduces"].append("z")
         note = audit_note(TEX.replace(original, families), data)
         self.assertEqual(note.symbols["z"], "path")
-        for bad in [families.replace(r"\forall", r"\exists"), families.replace("z_i", "z_j")]:
+        for bad in [families.replace(r"z\colon", r"z_{i}\colon"),
+                    families.replace("{}", r"{\forall i\in\mathbb{N}_{0}\colon}"),
+                    families.replace("{}", r"{\exists i\in\mathbb{N}_{0}\colon}")]:
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 audit_note(TEX.replace(original, bad), data)
+        self.reject([
+            (original, r"\forall i \in \mathbb{N}_{0} \colon x_{i} \in X"),
+            (original, r"\FormulaRows{\forall i\in\mathbb{N}_{0}\colon\\x_i\in X}"),
+            (original, original.replace("i \\in", "j \\in")),
+            (original, original.replace(r"X^{\mathbb{N}_{0}}", "Y^{i}")),
+            (r"\ProofLine{Let}{\eta", r"\ProofLine{Let}{\forall i\in X\colon\eta"),
+            (r"\Let{space}", r"\Introduce{space}"),
+            (r"\ProofLine{Let}", r"\ProofLine{Introduce}"),
+        ])
+
+    def test_let_uses_be_and_assertions_keep_is(self):
+        self.reject([("be a metric space", "is a metric space"),
+                     ("be a metric space", "are metric spaces")])
+        bare = self.formula_example()
+        self.assertIn(r"\text{be a set}", bare)
+        with self.assertRaises(ValueError):
+            audit_note(bare.replace("be a set", "is a set"), self.axiom_manifest())
+        # The same type can occur in a predicate about previously given data.
+        assertion = TEX.replace("T(p) = p", r"(X, d)\ \Term{metric}{is a metric space}")
+        manifest = copy.deepcopy(DATA)
+        manifest["entries"]["invariance"]["needs"] = ["space"]
+        audit_note(assertion, manifest)
+        with self.assertRaises(ValueError):
+            audit_note(assertion.replace("is a metric space", "be a metric space"), manifest)
+        nested = TEX.replace(r"\Let{point}{p \in X}",
+                             r"\Let{point}{p \in \{y\in X\mid (X,d)\ \Term{metric}{is a metric space}\}}")
+        audit_note(nested, DATA)
+        with self.assertRaises(ValueError):
+            audit_note(nested.replace("is a metric space", "be a metric space"), DATA)
 
     def formula_example(self):
         axioms = re.findall(r"```tex\n(.*?)\n```", GUIDE, re.S)[0]
         front = TEX.split(r"\section*{Sources of definitions}", 1)[0]
         body = TEX[TEX.index(r"\MainStatements"):]
-        line = next(s for s in body.splitlines() if r"\Introduce{space}" in s)
+        line = next(s for s in body.splitlines() if r"\Let{space}" in s)
         return front + body.replace(line, "  " + axioms, 1)
 
     def axiom_manifest(self):
@@ -374,7 +418,7 @@ class TemplateChecks(unittest.TestCase):
             ("Local error bounds", "Sufficiently small errors"),
             ("Residual estimate", "Residual estimate under the same assumptions"),
             (r"\frac{r(x)}{1 + q}", r"\text{small enough}"),
-            ("is a metric space", "is a suitable metric space"),
+            ("be a metric space", "be a suitable metric space"),
             (r"\ProofLine{Then}", r"\ProofLine{Hence}"),
             (r"\ProofPart{b}", "It follows that " + r"\ProofPart{b}"),
             (r"\EntryRef{window}", r"\Basis{Jensen}{Klenke 2014}{Thm. 0}"),
@@ -396,7 +440,7 @@ class TemplateChecks(unittest.TestCase):
             ("p) = p}", "p) = p_{w}}"),
             ("T(p) = p", r"T(p) = \alpha"),
             ("r(x) := d(x, T(x))", "r(x) := r(x)"),
-            (r"\Introduce{path}", r"\Introduce{space}"),
+            (r"\Let{path}", r"\Let{space}"),
             (r"\Define{residual}", r"\Suppose{residual}"),
             ("T(p) = p", "T(p) := p"),
             (r"\ResultRef{variation}", r"\ResultRef{estimate}"),

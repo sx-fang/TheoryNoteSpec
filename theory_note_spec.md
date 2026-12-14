@@ -12,7 +12,7 @@ Start with the title, a hierarchical table of contents, the [fixed reading guide
 
 | Part | What belongs here | What the reader may assume |
 |---|---|---|
-| Main statements | Main results and all the data, assumptions and definitions needed to use them | Introduce everything here before use. No statement may depend on material supplied only in a later part or another document. |
+| Main statements | Main results and all the data, assumptions and definitions needed to use them | Declare every object here before use. No statement may depend on material supplied only in a later part or another document. |
 | Supplementary results | Independently useful lemmas, extensions, special cases, counterexamples, additional bounds and any data or implementation conventions specific to them | Reuse earlier declarations only within their scope. Apply the same rules for language, notation and premises as in the main part. Omit this part and its proof heading if empty. |
 | Proofs | Prove the main results first and supplementary results second, in statement order and clause by clause | A main proof may cite a supplementary result after checking its hypotheses and excluding circular dependencies. |
 
@@ -41,7 +41,7 @@ Compare formulations in the same application. Minimize what the reader must iden
 | Assumptions | Expand every group and try removing or weakening each condition. Move derivable conditions into the proof. Count displayed references and expanded conditions separately. |
 | Definitions | Trace definitions back to the data. Compare the number of distinct definitions and the longest chain. Eliminate aliases. Expand one-use notation unless doing so obscures scope or repeats a long expression. |
 | Estimates | Look for cancellation before taking absolute values or suprema or estimating terms separately. Check domains, endpoints and attainment when eliminating auxiliary parameters. With the same inputs, an upper bound may not increase and a lower bound may not decrease. |
-| Order | Introduce shared data just before the first result that needs them. Defer later material. Keep proof-specific generalizations and choices in the proof. Recheck all affected clauses. |
+| Order | Declare shared data just before the first result that needs them. Defer later material. Keep proof-specific generalizations and choices in the proof. Recheck all affected clauses. |
 
 Record where each original result went and why the change preserves it. Fewer pages, labels or references alone do not establish a simplification.
 
@@ -71,7 +71,7 @@ For a clause $H\Longrightarrow C$, locate the first unsupported inference $P\Lon
 ### 1. Symbols and definitions
 
 - Every symbol in a main conclusion must have a unique interpretation by the time the reader reaches it. Check the base symbol, subscripts, superscripts, accents, powers, inverse images, transposes, argument positions, function spaces and the structures required by operators. Distinguish fixed data, quantified variables, dummy variables bound by operators and plain labels. For example, $U^\circ$ requires an ambient topology, and $\nabla f(x) := Df(x)^\top$ requires a definition of $D$.
-- Introduce each custom symbol once, before first use, and keep its meaning throughout the note, including proofs. Use $:=$ to define and $=$ to assert equality. Give the domain, codomain and parameter dependence of each map.
+- Declare or define each custom symbol once, before first use, and keep its meaning throughout the note, including proofs. Use $:=$ to define and $=$ to assert equality. Give the domain, codomain and parameter dependence of each map.
 - Give all branches of a piecewise or recursive definition together. Check coverage, agreement on overlaps, initial values, empty index sets and zeroth powers. Obtain special cases by substitution. Extend definitions only to previously uncovered cases and prove compatibility.
 - You may group standard notation introduced at the same stage. Familiarity does not excuse missing data, domain restrictions or boundary conventions. Apply Rule 6 to standard terminology and notation.
 - A definition by a limit requires existence and a unique value at every use. For a derivative, specify the variable, the fixed parameters and where it exists. Prove any promised existence, uniqueness or invertibility before using the object it supplies. Do not assume the property under investigation.
@@ -100,15 +100,15 @@ Give each entry a single top-level role. Branches, recursion and line breaks wit
 
 | Visible form | Role | Requirement |
 |---|---|---|
-| `Introduce` | Given data (A) | Declare new free objects with their types, domains, ranges and parameter dependencies. A typed tuple may be declared together. |
+| `Let` | Given data (A) | Name the new objects first. Specify their types, domains, ranges and parameter dependencies. A typed tuple may be declared together. |
 | `Suppose` | Hypothesis (A) | Impose a condition on objects already in scope. Quantifiers may bind local variables. Exclude claims still to be proved. |
 | `Define` | Defined notation (D) | Use $:=$ to specify new notation in terms of available objects. Include only conditions internal to that definition. |
 | `If …, then …` | Conditional conclusion | State sufficient conditions in the same clause as their conclusion. Use $\Longrightarrow$, $\Longleftarrow$ and $\Longleftrightarrow$ to distinguish the two directions and equivalence. |
 | `Then` | Unconditional result or inference in a proof | In a result box, use it alone only if there are no external premises. Record that fact in the manifest. In a proof, make the active conditions and justification traceable. |
 
-Place related declarations and hypotheses together just before first use. Both take A numbers and count as premises. For example, `Introduce` $p\in X$ and `Suppose` $T(p)=p$ are separate members of one group. The same membership formula is a hypothesis if $p$ is already given. Keep extra conditions such as nonemptiness separate from types. Never hide an independent condition in a narrower type.
+Place related declarations and hypotheses together just before first use. Both take A numbers and count as premises. For example, `Let` $p\in X$ and `Suppose` $T(p)=p$ are separate members of one group. The same membership formula is a hypothesis if $p$ is already given. Keep extra conditions such as nonemptiness separate from types. Never hide an independent condition in a narrower type.
 
-For a given family, declare its indexing and type together. In `Introduce` $\forall i\in I\colon x_i\in X$, the family is given and $i$ is local. In `Suppose` $\exists p\in X\colon T(p)=p$, no free $p$ is supplied. Never replace an existence hypothesis by a given witness or let a local name escape its binder.
+Never start a `Let` declaration with a quantifier, including a prefix shared by labelled parts. For a given family write `Let` $(x_i)_{i\in I}\in X^I$ or `Let` $x\colon I\to X$. Only $x$ is new. Preserve any dependence of the type on the index. A pointwise condition on given data belongs under `Suppose`, a pointwise definition under `Define`. In `Suppose` $\exists p\in X\colon T(p)=p$, the witness is local. Never turn an existence hypothesis into a given witness or a family of choices.
 
 Do not use `suitable`, `sufficiently small`, `regular enough`, `as above`, `under the same assumptions`, `similarly` or `etc.` to stand in for data, hypotheses, ranges, constants, quantifiers or reasoning. When a small parameter need only exist, give its positivity, quantifier order, interval of validity and permitted dependencies. Distinguish pointwise from uniform claims, universal from existential statements, and an optimal value from an optimizer. Uniqueness of a fixed point of one selected map need not imply uniqueness of all equilibria.
 
@@ -127,7 +127,7 @@ If (b) also requires $P$, list it in (b). If $H\land Q$ implies $P$, derive it i
 
 **Group by object, scope and use.** Give each A group its own box and one level of lettered members. A standalone A entry may have a short title. Citing the group includes all its data and hypotheses with their original quantifiers and internal logic. Preserve disjunctions between alternatives. Only the group's A entries and necessary intervening definitions belong in its box. Each D entry receives its own number and leaves the group's lettering intact. Never nest assumption and result boxes.
 
-- In declaration order, list all external premises actually needed, including basic data and indirect dependencies through definitions. In main results the class prints the original group name after the number automatically. Maintain the title once. In supplementary results and proofs cite numbers only. Cite the whole group only if every member is needed. Otherwise list the exact members. Split clauses that still carry extra conditions.
+- In declaration order, list all external premises actually needed, including basic data and indirect dependencies through definitions. In both main and supplementary results the class prints the original assumption title after the number. Maintain each title once. A member displays its group's title and links to that member alone. Untitled entries and proof references use numbers only. Cite the whole group only if every member is needed. Otherwise list the exact members. Split clauses that still carry extra conditions.
 - The premise list admits only A groups, members and standalone A entries. Exclude D entries, equation numbers, objects still to be constructed, proved properties, assumptions specific to other clauses and redundant hypotheses. Give a reusable assumption its own A entry first. Never add an unrelated condition just to introduce a symbol.
 - At every direct or indirect use of a definition, substitute the actual arguments and check domains, existence, uniqueness, measurability, integrability, differentiability, convergence and endpoints as applicable. Rule out undefined extended-real operations. Derive every required condition from the active premises and previous results. Notation supplies no hypotheses. Recheck uses across clauses and parameter domains. Never use the target conclusion to establish its own meaning.
 - If $m:=\mathbb E[X]$ requires $\mathbb E[|X|]<\infty$, a finite second moment on a probability space suffices after proving integrability. Measurability alone does not suffice. Put nontrivial arguments for well-definedness in the proof before first reliance on them.
@@ -135,9 +135,9 @@ If (b) also requires $P$, list it in (b). If $H\land Q$ implies $P$, derive it i
 
 ### 6. Controlled language and standard terms
 
-Use only mathematical symbols, standard operators, the accepted senses marked `term` in the [term index](theory_terms.tsv), the markers in Rule 4 and the following fixed constructions. This applies to main statements and supplementary results, including visible macro expansions, inline and displayed mathematics, `\text{}`, tables and footnotes. Reserve `Introduce` for declarations and `Suppose` for hypotheses. Do not use `Assume`. Write $\exists!$, $\neg$ and $\Longleftrightarrow$ for unique existence, negation and equivalence. Do not insert prose through formatting, abbreviations, captions or headings. Rule 9 governs draft exceptions.
+Use only mathematical symbols, standard operators, the accepted senses marked `term` in the [term index](theory_terms.tsv), the markers in Rule 4 and the following fixed constructions. This applies to main statements and supplementary results, including visible macro expansions, inline and displayed mathematics, `\text{}`, tables and footnotes. Reserve `Let` for declarations and `Suppose` for hypotheses. Do not use `Assume`. Write $\exists!$, $\neg$ and $\Longleftrightarrow$ for unique existence, negation and equivalence. Do not insert prose through formatting, abbreviations, captions or headings. Rule 9 governs draft exceptions.
 
-- For types use `is a/an …` or `are …` with the registered type in the correct number. For a bare set declaration, `Introduce` also accepts `X\ \text{is a set}`. For properties use `is …` or `are …` with the complete property. A single tuple takes a singular verb. Each member of a plural subject must satisfy the same criterion. This rule also covers predicates inside quantifiers and set builders. Express relations by formulas and quantify indexed families as in Rule 3.
+- After `Let` use `be` with a named type, as in `Let` $(X,d)$ `be a metric space`. For a bare set use `Let` `X\ \text{be a set}`. In assertions, including predicates inside quantifiers and set builders, use `is a/an …` or `are …` for types and `is …` or `are …` for properties. A single tuple takes a singular type. Each member of a plural subject must satisfy the same criterion. Express relations by formulas.
 - Use `Assumption` and a short noun phrase only in declarations, box headings and automatic references. Section titles, contents entries, bookmarks and result titles identify topics. Exclude assertions, formulas, quantifiers, explanations, examples and implicit conditions. Restrict bibliographic text to identification and location. Only the fixed text of the reading guide is exempt.
 - In `Sources of definitions` use one row per sense, combining singular and plural forms. Sort whole rows by the displayed `Term`, ignoring case. Cite the edition key, original definition number and relevant subclauses, printed pages and first use. Identify each required definition. A page, section, equation or theorem number cannot replace a definition number. Give the author, title, edition and year in the note. Link the row and first use in both directions. Use `\Term` to display the predicate and its link.
 - Reserve `Notation` for unambiguous standard notation tied to a registered numbered definition. Letters in that column are placeholders. A term and its notation share one row. Leave the note's own assumptions, definitions, calculations and examples out of the table. Declare actual objects, domains and parameters in the body.
@@ -170,7 +170,7 @@ In the PDF, readers must be able to tell where each entry starts and ends, which
 
 Match each proof to the statement key, order and clause labels. Link result titles and proof headings in both directions. Do the same for corresponding clause labels. Start with each clause's own premises and finish with its stated conclusion or equation reference. Share an argument only when its hypotheses hold in every clause that uses it. A citation of another clause invokes the entire implication. Verify each premise for that instance.
 
-- Use formulas throughout. `Introduce` declares a local parameter, `Suppose` imposes a local hypothesis, `Define` introduces notation and `Then` marks an inference. Justify each witness choice and preserve its dependencies. Write conditional inferences as implications. Use `Case` for branches and number `Step` entries consecutively from 1 within each proof. Local declarations consume no A or D numbers. Specify the scope of quantifiers, temporary hypotheses and branches. Cover all cases and discharge local hypotheses. Apply Rule 6 to mathematical terminology. Do not hide prose in titles, method names, citations, bibliographies or tables. The same rules apply to applications and auxiliary derivations.
+- Use formulas throughout. `Let` declares a local parameter, `Suppose` imposes a local hypothesis, `Define` introduces notation and `Then` marks an inference. Justify each witness choice and preserve its dependencies. Write conditional inferences as implications. Use `Case` for branches and number `Step` entries consecutively from 1 within each proof. Local declarations consume no A or D numbers. Specify the scope of quantifiers, temporary hypotheses and branches. Cover all cases and discharge local hypotheses. Apply Rule 6 to mathematical terminology. Do not hide prose in titles, method names, citations, bibliographies or tables. The same rules apply to applications and auxiliary derivations.
 - Combine direct substitutions and chains of equalities where clear. For every other nontrivial step, cite the relevant A or D entry, result, clause, step, equation or exact standard result next to the inference. Check the hypotheses, especially for exchanges of limits, expectations, differentiation, sums and integrals. Handle zero factors, infinities, endpoints and exceptional sets. A citation alone does not check applicability. Exclude circular reasoning.
 - Cite standard results by the short name, source key, number and relevant parts in the [result index](theory_results.tsv). Before registration, verify the hypotheses and conclusion in the correct edition, preserve the result type and printed page and sort by short name ignoring case. Locate models, schemes and transition laws by section, formula or result. Distinguish the source's claim from estimates proved in the note. Reserve the definition table for definitions.
 
@@ -183,18 +183,18 @@ The verbatim requirement applies to notes checked against this version. Changes 
 ```latex
 \medskip
 \section*{How to read this note}
-\noindent Given data and hypotheses (A) share a numbering sequence with definitions (D).
-In the full note, click the title of a result to go to its proof.
+\noindent Data and hypotheses (A) share a counter with definitions (D). In the full note, click a result title for its proof.
 \par\medskip
 \begingroup
 \renewcommand{\arraystretch}{1.15}
 \noindent\begin{tabular}{@{}p{7.5em}@{\hspace{1em}}p{\dimexpr\linewidth-8.5em\relax}@{}}
-    \makebox[1.3em][l]{\textbf{A}}\textbf{Introduce} & This entry declares given objects and their types or ranges.\\
+    \makebox[1.3em][l]{\textbf{A}}\textbf{Let} & This entry declares given objects and their types or ranges.\\
     \makebox[1.3em][l]{\textbf{A}}\textbf{Suppose} & This entry imposes a condition on objects already in scope.\\
     \makebox[1.3em][l]{\textbf{D}}\textbf{Define} & This entry defines notation. Its conditions must hold at every use.\\
     \textbf{Then} & The conclusion follows from the assumptions in scope.\\[3pt]
     \(u := v,\quad u = v\) & The first expression defines \(u\) in terms of \(v\). The second asserts equality.\\
     \(f \colon X \to Y\) & The colon introduces the domain \(X\) and codomain \(Y\) of the map \(f\).\\
+    \((x_i)_{i\in I} \in X^I\) & \(X^I\) is the set of maps from \(I\) to \(X\). The family \(x\) has values \(x_i=x(i)\).\\
     \(\{x \in X \mid P(x)\}\) & The set of all \(x\) in \(X\) such that \(P(x)\) holds.\\
     \(\forall x \in X \colon P(x)\) & For every \(x\) in \(X\), \(P(x)\) holds.\\
     \(\exists x \in X \colon P(x)\) & For at least one \(x\) in \(X\), \(P(x)\) holds.\\
@@ -206,9 +206,7 @@ each \(x\) has at least one \(y\) with \(R(x, y)\). The choice of \(y\) may depe
 \par\noindent A quantifier extends from its colon to the end of the innermost entry, part, logical group or set predicate.
 Commas, connectives and layout do not end its scope.
 In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
-\par\noindent An opening quantifier shared by labelled parts applies to all of them.
-A shared existential quantifier requires the same witness throughout.
-A variable bound within a part stays local to that part.
+\par\noindent A shared prefix binds all parts to the same variables and witnesses. Each part's own binders stay local.
 \par
 
 \medskip

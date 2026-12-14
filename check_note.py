@@ -20,11 +20,11 @@ HOME = Path(__file__).resolve().parent
 CLASS = r"\documentclass{theorynote}"
 RESULTS = {"theorem", "corollary", "lemma", "proposition", "counterexample"}
 TITLES = {"section", "subsection", "subsubsection"}
-PREMISE_ROLES = {"Introduce", "Suppose"}
+PREMISE_ROLES = {"Let", "Suppose"}
 ENTRY_ROLES = PREMISE_ROLES | {"Define"}
 ARGS = {
     "section": 1, "subsection": 1, "subsubsection": 1, "Source": 7, "Book": 2,
-    "Introduce": 2, "Suppose": 2, "Define": 2, "Premises": 1, "Conclusion": 1, "Then": 1,
+    "Let": 2, "Suppose": 2, "Define": 2, "Premises": 1, "Conclusion": 1, "Then": 1,
     "ResultPart": 1, "SupplementaryResults": 0, "Proofs": 0, "MainProofs": 0,
     "SupplementaryProofs": 0, "ProofPart": 1, "Step": 0, "ProofLine": 2,
     "ProofDisplay": 1, "ProofAligned": 1, "FormulaPart": 2,
@@ -49,6 +49,9 @@ TERM = re.compile(r"\\Term\{("+KEY+r")\}\{([^{}]+)\}")
 NAMES = ATOM + r"(?:\s*,\s*" + ATOM + r")*"
 VARIABLES = r"(" + NAMES + r"|\(\s*" + NAMES + r"\s*\))"
 BINDER = re.compile(r"\\(?:forall|exists)\b!?\s*" + VARIABLES + r"\s*\\(?:in|subseteq)\b")
+FAMILY_SUBJECT = re.compile(r"\(\s*(" + ATOM + r")\s*_\s*(?:\{\s*(" + ATOM +
+                            r")\s*\}|(" + ATOM + r"))\s*\)")
+FAMILY_INDEX = re.compile(r"\s*_\s*\{\s*(" + ATOM + r")\s*\\in\b")
 INDEX = re.compile(r"\\(?:lim|limsup|liminf|sum|prod|sup|inf|min|max|bigcap|bigcup)_\{"
                    r"\s*("+NAMES+r")\s*(?:\\(?:to|in|ge|le)\b|[=<>])")
 
@@ -69,7 +72,7 @@ def key(name):
 
 def title(text):
     require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ,'-]{0,99}", text), f"check title {text!r}")
-    require(not re.search(r"\b(?:if|then|introduce|suppose|assume|suitable|sufficiently|enough|"
+    require(not re.search(r"\b(?:if|then|let|suppose|assume|suitable|sufficiently|enough|"
                           r"as above|under the same assumptions|etc)\b", text, re.I),
             "do not put conditions or assertions in titles")
 
@@ -145,12 +148,11 @@ def formula_parts(expr, where, *, declaration=False):
     parts, end = argument(expr, pos)
     require(end == len(expr), f"{where}: FormulaParts must enclose the whole formula")
     if prefix:
+        require(not declaration, f"{where}: declare each family directly after Let")
         prefix = formula_body(prefix, where)
         require(BINDER.match(prefix) and prefix.endswith(r"\colon"),
                 f"{where}: expected a shared quantifier prefix ending in a colon")
         for token in list(logical_groups(prefix))[-1][3]:
-            require(not declaration or token[0] != r"\exists",
-                    f"{where}: an existence claim belongs in Suppose")
             if token[0] == r"\colon" and token.end() < len(prefix):
                 tail = re.sub(r"^(?:\s|\\(?:quad\b|qquad\b|[ ,;:!]))+", "", prefix[token.end():])
                 require(BINDER.match(tail), f"{where}: only quantifiers may precede the parts")
@@ -245,6 +247,10 @@ def binding_ranges(expr, strict):
             bound.setdefault(symbol, []).extend([(head.start(), head.end()), (start, stop)])
 
     for opening, start, end, tokens in logical_groups(expr):
+        # In (x_i)_{i\in I} the suffix binds i only in the preceding
+        # parentheses. Its domain and the following type remain outside.
+        if opening == "(" and (index := FAMILY_INDEX.match(expr, end + 1)):
+            bind(index, start, end)
         if opening in {r"\{", r"\lbrace"}:
             bar = next((t for t in tokens if t[0] in {r"\mid", "|"}), None)
             if bar:
@@ -282,22 +288,30 @@ def binding_ranges(expr, strict):
 def declaration_heads(expr, where):
     """Read typed subjects, excluding local indices and symbols in the type."""
     expr = strip_layout(expr)
-    forbidden = CONNECTIVES | {"=", "<", ">", r"\exists", r"\le", r"\leq", r"\ge",
+    forbidden = CONNECTIVES | {"=", "<", ">", r"\le", r"\leq", r"\ge",
                                r"\geq", r"\ne", r"\notin", r"\equiv", r"\approx", r"\neg"}
     tokens = list(logical_groups(expr))[-1][3]
+    require(not any(t[0] in QUANTIFIERS for t in tokens),
+            f"{where}: Let needs a named object or family, not a quantified clause")
     require(not any(t[0] in forbidden for t in tokens), f"{where}: move independent conditions to Suppose")
     names = set()
     pos = 0
     while pos < len(expr):
-        if expr.startswith(r"\forall", pos):
-            colon = next((t for t in tokens if t.start() >= pos and t[0] == r"\colon"), None)
-            require(colon, f"{where}: missing index domain or colon")
-            pos = re.compile(r"\s*").match(expr, colon.end()).end()
-            continue
+        family = FAMILY_SUBJECT.match(expr, pos)
+        if family:
+            index = FAMILY_INDEX.match(expr, family.end())
+            require(index and index[1] == (family[2] or family[3]) and index[1] != family[1],
+                    f"{where}: missing or mismatched family index")
+            # Skip the membership marker in the index, including nested
+            # braces in its domain, before reading the type of the family.
+            _, pos = argument(expr, expr.index("{", family.end()))
+            require(expr[index.end():pos-1].strip(), f"{where}: empty index domain")
         marker = next((t for t in tokens if t.start() >= pos and t[0] in
                        {r"\in", r"\subseteq", r"\colon", r"\Term", r"\text"}), None)
         require(marker, f"{where}: give each new object a type or domain")
-        subject = expr[pos:marker.start()].strip()
+        if family:
+            require(not expr[pos:marker.start()].strip(), f"{where}: unexpected family suffix")
+        subject = family[1] if family else expr[pos:marker.start()].strip()
         if re.fullmatch(VARIABLES, subject):
             names.update(re.findall(ATOM, subject))
         else:
@@ -421,10 +435,20 @@ class Audit:
         tag, phrase = match.groups()
         require(tag in self.sources, f"unknown term {tag}")
         term, first, _ = self.sources[tag]
+        # A predicate inside a set builder still takes "is" or "are",
+        # even when the containing expression declares a new object.
+        declaration = role == "Let" and not any(
+            opening in {r"\{", r"\lbrace"} and start <= match.start() < end
+            for opening, start, end, _ in logical_groups(match.string))
         property_only = term == "Borel measurable"
-        require(role != "Introduce" or not property_only, f"{at}: put the property in Suppose")
-        forms = ({"is "+term, "are "+term} if property_only else
-                 {"is " + ("an " if term[0] in "aeiou" else "a ") + term, "are "+term+"s"})
+        require(not declaration or not property_only, f"{at}: put the property in Suppose")
+        article = "an " if term[0] in "aeiou" else "a "
+        if declaration:
+            forms = {"be " + article + term, "be " + term + "s"}
+        elif property_only:
+            forms = {"is " + term, "are " + term}
+        else:
+            forms = {"is " + article + term, "are " + term + "s"}
         require(phrase.replace(r"\(\sigma\)", "σ") in forms, f"mismatched predicate for {tag}")
         require(self.term_use.setdefault(tag, at) == first, f"wrong first use: {tag}")
         return " "
@@ -433,16 +457,16 @@ class Audit:
         parts = {}
         if re.match(r"\\FormulaParts\b", expr):
             require(not aligned, f"{where}: ProofAligned already supplies its rows")
-            expr, parts = formula_parts(expr, where, declaration=role == "Introduce")
+            expr, parts = formula_parts(expr, where, declaration=role == "Let")
             if role == "Define" and not self.proof:
                 for letter, body in parts.items():
                     require(":=" in body, f"{where}({letter}): expected a definition")
                     self.labels[where + ":" + letter] = (self.labels[where][0] + f"({letter})", "")
         else:
             expr = formula_body(expr, where, aligned=aligned)
-        if role == "Introduce":
+        if role == "Let":
             subjects = set().union(*(declaration_heads(body, where) for body in (parts.values() or [expr])))
-            expr = expr.replace(r"\text{is a set}", " ")
+            expr = expr.replace(r"\text{be a set}", " ")
         expr = TERM.sub(lambda m: self.term(m, where, role), expr)
         require((":=" in expr) == (role == "Define"), f"{where}: check definition vs assertion")
         if self.proof:
@@ -466,10 +490,10 @@ class Audit:
             record = self.manifest["entries"][where]
             new = record["introduces"]
             require(len(new) == len(set(new)) and set(new) <= free, f"{where}: check introduced symbols")
-            if role == "Introduce":
-                require(set(new) == subjects, f"{where}: Introduce must declare exactly the new data")
+            if role == "Let":
+                require(set(new) == subjects, f"{where}: Let must declare exactly the new data")
             if role == "Suppose":
-                require(not new, f"{where}: declare free data with Introduce before Suppose")
+                require(not new, f"{where}: declare free data with Let before Suppose")
             for sym in new:
                 require(sym not in self.symbols, f"{where}: redefinition of {sym}")
             if role == "Define":

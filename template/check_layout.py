@@ -42,7 +42,7 @@ SOURCE = r"""\documentclass{theorynote}
   \FormulaPart{c}{r(t):=5,\\s(t):=6}}}
 \EntryRef{families:b}
 \begin{assumption}{Fixed point}{fixed}
-  \Introduce{data}{\FormulaRows{p\in X,\\T\colon X\to X}}
+  \Let{data}{\FormulaRows{p\in X,\\T\colon X\to X}}
   \Suppose{point}{T(p)=p}
 \end{assumption}
 \end{document}
@@ -50,22 +50,26 @@ SOURCE = r"""\documentclass{theorynote}
 
 
 class Layout(unittest.TestCase):
+    def compile_fixture(self, folder, source):
+        build = Path(folder)
+        shutil.copyfile(Path(__file__).with_name("theorynote.cls"), build / "theorynote.cls")
+        (build / "rows.tex").write_text(source, encoding="utf-8")
+        for _ in range(3):
+            run = subprocess.run(
+                ["pdflatex", "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode",
+                 "rows.tex"], cwd=build, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(run.returncode, 0, run.stdout[-1200:])
+        log = (build / "rows.log").read_text(encoding="utf-8", errors="replace")
+        self.assertIsNone(re.search(r"Warning:|Overfull|Underfull|Missing character", log))
+        aux = (build / "rows.aux").read_text(encoding="utf-8")
+        return build / "rows.pdf", aux
+
     def test_rows(self):
         with tempfile.TemporaryDirectory() as folder:
-            build = Path(folder)
-            shutil.copyfile(Path(__file__).with_name("theorynote.cls"), build / "theorynote.cls")
-            (build / "rows.tex").write_text(SOURCE, encoding="utf-8")
-            for _ in range(3):
-                run = subprocess.run(
-                    ["pdflatex", "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode",
-                     "rows.tex"], cwd=build, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-                self.assertEqual(run.returncode, 0, run.stdout[-1200:])
-            log = (build / "rows.log").read_text(encoding="utf-8", errors="replace")
-            self.assertIsNone(re.search(r"Warning:|Overfull|Underfull|Missing character", log))
-            aux = (build / "rows.aux").read_text(encoding="utf-8")
+            path, aux = self.compile_fixture(folder, SOURCE)
             target = re.search(r"\\newlabel\{tn:families:b\}\{\{D4\(b\)\}\{2\}\{\}\{([^{}]+)\}", aux)
             self.assertIsNotNone(target)
-            with pdfplumber.open(build / "rows.pdf") as pdf:
+            with pdfplumber.open(path) as pdf:
                 self.assertEqual(len(pdf.pages), 2)
                 destinations = [a["data"].get("A", {}).get("D") for a in pdf.pages[1].annots]
                 self.assertTrue(any(d in (target[1], target[1].encode()) for d in destinations))
@@ -98,7 +102,7 @@ class Layout(unittest.TestCase):
             ("", "x<6,", "v<9."),
             ("Suppose", "a=1,", "b=2."),
             ("", "a<2,", "b<3."),
-            ("A5(a)Introduce", "p∈X,", "T:X→X."),
+            ("A5(a)Let", "p∈X,", "T:X→X."),
         ]:
             first = lead + formula
             with self.subTest(first=first):
@@ -140,6 +144,39 @@ class Layout(unittest.TestCase):
                 line = line[3:]
             self.assertAlmostEqual(line[0]["x0"], body, delta=0.5)
         self.assertGreater(gap(parts[3], parts[4]), gap(parts[2], parts[3]) + 2)
+
+    def test_named_premises_in_both_statement_sections(self):
+        source = Path(__file__).with_name("theory_note_template.tex").read_text(encoding="utf-8")
+        # A single title change must reach both whole-group and member references.
+        title = "Uniform contraction on the metric space for the given family of self maps"
+        source = source.replace("Contractive map", title)
+        with tempfile.TemporaryDirectory() as folder:
+            path, aux = self.compile_fixture(folder, source)
+            with pdfplumber.open(path) as pdf:
+                text = " ".join(" ".join(p.extract_text().split()) for p in pdf.pages)
+                self.assertIn("Let (X,d) be a metric space.", text)
+                self.assertIn(f"If A1 (Metric data), A2 ({title}), A4 (Fixed point), A6, A9, then", text)
+                self.assertIn(f"If A1 (Metric data), A2(a) ({title}), then", text)
+                self.assertIn("Lemma 3. Then A1, A2(a), D3", text)
+
+                # Both the title and number in the supplementary premise list
+                # must link to the cited member, even when the title wraps.
+                labels = {key: (int(page), target) for key, page, target in re.findall(
+                    r"\\newlabel\{([^{}]+)\}\{\{[^{}]*\}\{(\d+)\}\{[^{}]*\}\{([^{}]+)\}", aux)}
+                page = pdf.pages[labels["res:variation"][0] - 1]
+                start = max(w["top"] for w in page.extract_words() if w["text"] == "If") - 4
+                keys = ("tn:space", "tn:self")
+                expected = [labels[k][1] for k in keys]
+                found = []
+                for annotation in page.annots:
+                    if annotation["top"] <= start:
+                        continue
+                    target = annotation["data"].get("A", {}).get("D")
+                    if isinstance(target, bytes):
+                        target = target.decode()
+                    if not found or target != found[-1]:
+                        found.append(target)
+                self.assertEqual(found, expected)
 
 
 if __name__ == "__main__":

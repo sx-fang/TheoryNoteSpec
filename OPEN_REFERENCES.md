@@ -16,10 +16,10 @@ $$
 
 Neither completeness nor compactness is needed. The fixed point is supplied separately in A4. The example uses [Jiří Lebl, *Basic Analysis I*, Definition 7.1.1](https://www.jirka.org/ra/html/sec_metric.html#sec_metric-6), [version 6.3, p. 255](https://www.jirka.org/ra/realanal.pdf#page=255). Lebl gives a real-valued function with a nonnegativity axiom. Writing the codomain above incorporates that axiom.
 
-For a note with no external references, remove the example's `Sources of definitions` heading, table and `\Book` entry. Keep the guide intact. Replace the `\Introduce{space}` line inside A1 with the following two entries. The first declares the data and the second states the metric axioms.
+For a note with no external references, remove the example's `Sources of definitions` heading, table and `\Book` entry. Keep the guide intact. Replace the `\Let{space}` line inside A1 with the following two entries. The first declares the data and the second states the metric axioms.
 
 ```tex
-\Introduce{carrier}{X\ \text{is a set},\quad d \colon X \times X \to [0, \infty)}
+\Let{carrier}{X\ \text{be a set},\quad d \colon X \times X \to [0, \infty)}
 \Suppose{axioms}{\forall x, y, z \in X \colon
   (d(x, y) = 0 \Longleftrightarrow x = y) \land
   d(x, y) = d(y, x) \land

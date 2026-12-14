@@ -214,7 +214,7 @@
   \TNnumber{A}{#2}{#1}\setcounter{parententry}{\value{logicentry}}\setcounter{condition}{0}%
   \TNentry{\thelogicentry}\textbf{Assumption (#1)}\par\nobreak
 }{\end{tcolorbox}}
-\newcommand{\Introduce}[2]{\TNpremiseentry{#1}{Introduce}{#2}}
+\newcommand{\Let}[2]{\TNpremiseentry{#1}{Let}{#2}}
 \newcommand{\Suppose}[2]{\TNpremiseentry{#1}{Suppose}{#2}}
 \newcommand{\TNpremiseentry}[3]{%
   \ifx\TNgroup\@empty
@@ -234,7 +234,7 @@
   \edef\TNtemp{\getrefbykeydefault{tn:#1}{name}{}}%
   \ifx\TNtemp\@empty\EntryRef{#1}%
   \else\hyperref[tn:#1]{\ref*{tn:#1}~{\color{black}\textnormal{(\nameref*{tn:#1})}}}\fi}
-\newcommand{\AssumptionRef}[1]{\ifTNmain\TNnamed{#1}\else\EntryRef{#1}\fi}
+\newcommand{\AssumptionRef}[1]{\TNnamed{#1}}
 \newcommand{\TNpremise}[1]{\TNseparator\AssumptionRef{#1}\def\TNseparator{,\space}}
 \newcommand{\TNpartlead}{}
 % One closed implication per part. A fresh part never inherits the previous row.
