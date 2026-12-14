@@ -4,7 +4,9 @@ TheoryNoteSpec helps language models extract mathematical statements and proofs 
 
 Model-generated proofs often say “under suitable conditions” without listing those conditions, or “by the preceding result” without identifying the result. A reader then has to reconstruct which hypotheses support which claims. TheoryNoteSpec asks the writer to define each symbol, state the premises of each clause and identify the justification for each key inference.
 
-[Read the specification](theory_note_spec.md) · [View the three-page example](template/theory_note_template.pdf) · [Use the template](template/README.md) · [Find free references](OPEN_REFERENCES.md) · [Licensing](#licensing)
+[Read the specification](theory_note_spec.md) · [View the three-page example](template/theory_note_template.pdf) · [Use the template](template/README.md) · [Find free references](OPEN_REFERENCES.md)
+
+[MIT](LICENSE) covers code and templates. [CC BY 4.0](LICENSE-CC-BY-4.0) covers documentation and tables. [You choose the terms for your own writing.](#your-notes-and-papers)
 
 ## Prompt for an agent
 
@@ -56,7 +58,7 @@ Copyright © 2026 sx-fang. The license depends on which part of TheoryNoteSpec y
 | License | Project files |
 |---|---|
 | [MIT](LICENSE) | Python tools and tests, the LaTeX class and template source, the JSON manifest, `.gitignore` and `.gitattributes` |
-| [CC BY 4.0](LICENSE-CC-BY-4.0.txt) | The specification, READMEs, reference guide, example PDF and original content and arrangement of the TSV tables |
+| [CC BY 4.0](LICENSE-CC-BY-4.0) | The specification, READMEs, reference guide, example PDF and original content and arrangement of the TSV tables |
 
 When sharing the documentation or a translation, credit [TheoryNoteSpec by sx-fang](https://github.com/sx-fang/TheoryNoteSpec), link to [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and indicate any changes. Keep the MIT notice with copies or substantial portions of the software or template source.
 
