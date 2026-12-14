@@ -1,0 +1,196 @@
+# Specification for mathematical notes in English
+
+A reader who stops at the end of **Main statements** must be able to apply each main result. They must know what is given, what is quantified, which assumptions apply, what follows and which choices may depend on earlier ones.
+
+Use this specification to extract results from an existing paper or to develop a note from a problem and its assumptions. Write in English using the [document class](template/theorynote.cls) and the [example](template/theory_note_template.tex). Start with the [quick start](README.md#quick-start).
+
+Deliver the full note by default. Review the statements separately within that note. Produce a separate statements-only edition only on request. Preserve earlier drafts and their review records with the version of the specification they used. Record the source version before migrating a note.
+
+## Structure
+
+Start with the title, a hierarchical table of contents, the [fixed reading guide](#fixed-reading-guide), the table of definition sources when needed and the corresponding bibliography. Then use the following order.
+
+| Part | What belongs here | What the reader may assume |
+|---|---|---|
+| Main statements | Main results and all the data, assumptions and definitions needed to use them | Introduce everything here before use. No statement may depend on material supplied only in a later part or another document. |
+| Supplementary results | Independently useful lemmas, extensions, special cases, counterexamples, additional bounds and any data or implementation conventions specific to them | Reuse earlier declarations only within their scope. Apply the same rules for language, notation and premises as in the main part. Omit this part and its proof heading if empty. |
+| Proofs | Prove the main results first and supplementary results second, in statement order and clause by clause | A main proof may cite a supplementary result after checking its hypotheses and excluding circular dependencies. |
+
+Keep intermediate bounds, substitutions, constructions and notation used only in derivations in the proofs. Do not turn a proof step into a separate lemma or a `Then` line to keep it in the statements. Titles, references, links and the reading guide provide no mathematical hypotheses.
+
+## Simplifying statements
+
+Align the old and new notation, objects and domains. For each original clause with hypotheses $H$ and conclusion $C$, check the proposed replacement $H',C'$ under the original quantifiers, parameter dependencies, witness choices and requirements on constants.
+
+$$
+H \Longrightarrow H', \qquad H' \Longrightarrow C', \qquad
+H \land C' \Longrightarrow C .
+$$
+
+The first implication rules out stronger hypotheses. The second needs a proof. For the third, exhibit the substitution or argument that recovers the original claim without citing it. If claiming equivalence, prove the reverse implications too. Check each clause under the hypotheses it actually needs. Never borrow another clause's extra assumptions.
+
+If the original claim fails, record the claim, the first gap or a counterexample, the assumptions needed for a repair and the corrected claim. Flag any loss of scope.
+
+### Review for concision
+
+Compare formulations in the same application. Minimize what the reader must identify, check and look up while preserving all mathematical content.
+
+| Item | Test |
+|---|---|
+| Results | Remove a result provisionally. What independent use disappears? Combine results only where one covers the other on its original domain. Keep uncovered cases and their hypotheses. |
+| Assumptions | Expand every group and try removing or weakening each condition. Move derivable conditions into the proof. Count displayed references and expanded conditions separately. |
+| Definitions | Trace definitions back to the data. Compare the number of distinct definitions and the longest chain. Eliminate aliases. Expand one-use notation unless doing so obscures scope or repeats a long expression. |
+| Estimates | Look for cancellation before taking absolute values or suprema or estimating terms separately. Check domains, endpoints and attainment when eliminating auxiliary parameters. With the same inputs, an upper bound may not increase and a lower bound may not decrease. |
+| Order | Introduce shared data just before the first result that needs them. Defer later material. Keep proof-specific generalizations and choices in the proof. Recheck all affected clauses. |
+
+Record where each original result went and why the change preserves it. Fewer pages, labels or references alone do not establish a simplification.
+
+## Writing rules
+
+### 1. Symbols and definitions
+
+- Every symbol in a main conclusion must have a unique interpretation by the time the reader reaches it. Check the base symbol, subscripts, superscripts, accents, powers, inverse images, transposes, argument positions, function spaces and the structures required by operators. Distinguish fixed data, quantified variables, dummy variables bound by operators and plain labels. For example, $U^\circ$ requires an ambient topology, and $\nabla f(x) := Df(x)^\top$ requires a definition of $D$.
+- Introduce each custom symbol once, before first use, and keep its meaning throughout the note, including proofs. Use $:=$ to define and $=$ to assert equality. Give the domain, codomain and parameter dependence of each map.
+- Give all branches of a piecewise or recursive definition together. Check coverage, agreement on overlaps, initial values, empty index sets and zeroth powers. Obtain special cases by substitution. Extend definitions only to previously uncovered cases and prove compatibility.
+- You may group standard notation introduced at the same stage. Familiarity does not excuse missing data, domain restrictions or boundary conventions. Apply Rule 6 to standard terminology and notation.
+- A definition by a limit requires existence and a unique value at every use. For a derivative, specify the variable, the fixed parameters and where it exists. Prove any promised existence, uniqueness or invertibility before using the object it supplies. Do not assume the property under investigation.
+
+### 2. Notation
+
+- Use `\colon` and `\to` for maps. Give the index set of a sequence, as in $(s_i)_{i\in\mathbb N_0}$. Use braces for set builders and standard commands for named operators. Brace multi-character indices, arguments of accents and each argument of a multi-argument command. Use a slash for simple inline fractions and parenthesize compound numerators and denominators. In the source, put spaces after argument commas and around binary operations and relations. Use parentheses where grouping or standard notation requires them.
+- Identify the measure in every probabilistic assertion and proof. Write $\mathbb E[\cdot]$ and $\mathbb E[Y\mid\mathcal G]$ without subscripts. At first use give the sample space, integration variable, value at each sample point and measure. For example, given $(\Omega,\mathcal F,\mathbb P_\theta)$ and fixed $\theta$, specify the class of $X$ and write $\mathbb E[X] := \int_\Omega X(\omega)\,\mathbb P_\theta(\mathrm d\omega)$. Use explicit integrals when comparing unconditional expectations under different measures.
+- Check nonnegative extended values, integrable signed variables and vectors separately. State the conditioning information, integrability and any required version. A conclusion must be invariant under changes of an unspecified version. Integrability at finitely many indices does not establish integrability for the full sequence.
+
+### 3. Quantifiers and scope
+
+Bind each parameter and index by a declaration, a quantifier or an operator. Start pointwise statements and definitions with $\forall n\in I \colon$ and existence claims with $\exists n\in I \colon$. Do not append ranges after a claim. Keep the binding syntax of sums and integrals. Specify index sets for finite families and infinite sequences. For limits, state the direction and mode of convergence. For almost-everywhere claims, identify the measure and all parameters on which the exceptional set may depend.
+
+Read quantifiers from left to right. Their scope ends with the enclosing formula block, clause or environment. Preserve order and dependence. When several conclusions must share one witness, put them under one existential quantifier. Bind variables separately in independent scopes. Even under shared quantifiers, distinguish a definition from a conclusion as in Rule 4.
+
+For a restriction use $\forall x \in \{y\in X\mid P(y)\}\colon Q(x)$ or $\forall x\in X\colon P(x)\Longrightarrow Q(x)$. A comma cannot stand for a logical restriction. A definition cannot serve as the antecedent of an implication.
+
+### 4. Logical roles
+
+Give each entry a single top-level role. Branches, recursion and line breaks within one definition share its marker. Start a new entry for an independent claim.
+
+| Visible form | Role | Requirement |
+|---|---|---|
+| `Suppose` | Data or hypothesis | Give each standalone assumption or group an A number. Exclude claims still to be proved. |
+| `Define` | Introduction of notation | Use $:=$. Include only declarations and conditions internal to the definition. State independent properties such as nonemptiness or regularity separately. |
+| `If …, then …` | Conditional conclusion | State sufficient conditions in the same clause as their conclusion. Use $\Longrightarrow$, $\Longleftarrow$ and $\Longleftrightarrow$ to distinguish the two directions and equivalence. |
+| `Then` | Unconditional result or inference in a proof | In a result box, use it alone only if there are no external premises. Record that fact in the manifest. In a proof, make the active conditions and justification traceable. |
+
+Do not use `suitable`, `sufficiently small`, `regular enough`, `as above`, `under the same assumptions`, `similarly` or `etc.` to stand in for data, hypotheses, ranges, constants, quantifiers or reasoning. When a small parameter need only exist, give its positivity, quantifier order, interval of validity and permitted dependencies. Distinguish pointwise from uniform claims, universal from existential statements, and an optimal value from an optimizer. Uniqueness of a fixed point of one selected map need not imply uniqueness of all equilibria.
+
+### 5. Premises of each clause
+
+**Write one complete implication per clause.** The word `then` marks the start of the conclusion. The list after `If` gives the premises. Give independent implications separate labels and repeat every shared premise in each clause. Never put a common `If` before the first clause or two independent `If` lines inside one clause. Adjacent clauses do not inherit assumptions, local variables, witnesses or conclusions. Joint conclusions may share one implication. Make the grouping and quantifiers of nested implications explicit.
+
+For shared assumptions $H$ and separate assumptions $P,Q$, write
+
+$$
+\text{(a)}\quad (H\land P)\Longrightarrow C_1,\qquad
+\text{(b)}\quad (H\land Q)\Longrightarrow C_2 .
+$$
+
+If (b) also requires $P$, list it in (b). If $H\land Q$ implies $P$, derive it in the proof. To invoke (a), give the substitution and check its premises for those arguments. In [Theorem 2 of the example](template/README.md#one-implication-per-clause), the proof of (b) derives the finite-interval bound needed to invoke (a).
+
+**Group by object, scope and use.** Put each group in its own box before first use. Keep models, parameter domains and witnesses distinct. Use one level of subclauses. Citing the whole group asserts all its members with their original quantifiers and internal logic. Preserve disjunctions between alternatives. A single assumption may have a short title. Only the group's assumptions and necessary intervening definitions belong in its box. Each D entry receives its own number and leaves the group's lettering intact. Never nest assumption and result boxes.
+
+- In declaration order, list all external premises actually needed, including basic data and indirect dependencies through definitions. In main results the class prints the original group name after the number automatically. Maintain the title once. In supplementary results and proofs cite numbers only. Cite the whole group only if every member is needed. Otherwise list the exact members. Split clauses that still carry extra conditions.
+- The premise list admits only A groups, members and standalone A entries. Exclude D entries, equation numbers, objects still to be constructed, proved properties, assumptions specific to other clauses and redundant hypotheses. Give a reusable assumption its own A entry first. Never add an unrelated condition just to introduce a symbol.
+- At every direct or indirect use of a definition, substitute the actual arguments and check domains, existence, uniqueness, measurability, integrability, differentiability, convergence and endpoints as applicable. Rule out undefined extended-real operations. Derive every required condition from the active premises and previous results. Notation supplies no hypotheses. Recheck uses across clauses and parameter domains. Never use the target conclusion to establish its own meaning.
+- If $m:=\mathbb E[X]$ requires $\mathbb E[|X|]<\infty$, a finite second moment on a probability space suffices after proving integrability. Measurability alone does not suffice. Put nontrivial arguments for well-definedness in the proof before first reliance on them.
+- Expand a cited equation into every formula under its number. Preserve internal quantifiers and make substitutions explicit. Outside assumptions, quantifiers and conventions do not travel with an equation number. Bind free variables, check applicability and specify the logical role at the new location. Split a display before citing a proper subset of its claims. To cite a complete implication by number, include the implication inside the numbered display.
+
+### 6. Controlled language and standard terms
+
+Use only mathematical symbols, standard operators, the accepted senses marked `term` in the [term index](theory_terms.tsv), the markers in Rule 4 and the following fixed constructions. This applies to main statements and supplementary results, including visible macro expansions, inline and displayed mathematics, `\text{}`, tables and footnotes. Use `Suppose` for premises. Do not use `Assume`. Write $\exists!$, $\neg$ and $\Longleftrightarrow$ for unique existence, negation and equivalence. Do not insert prose through formatting, abbreviations, captions or headings. Rule 9 governs draft exceptions.
+
+- For types use `is a/an …` or `are …` with the registered type in the correct number. For properties use `is …` or `are …` with the complete property. A single tuple takes a singular verb. Each member of a plural subject must satisfy the same criterion. This rule also covers predicates inside quantifiers and set builders. Express relations by formulas and quantify indexed families as in Rule 3.
+- Use `Assumption` and a short noun phrase only in declarations, box headings and automatic references. Section titles, contents entries, bookmarks and result titles identify topics. Exclude assertions, formulas, quantifiers, explanations, examples and implicit conditions. Restrict bibliographic text to identification and location. Only the fixed text of the reading guide is exempt.
+- In `Sources of definitions` use one row per sense, combining singular and plural forms. Sort whole rows by the displayed `Term`, ignoring case. Cite the edition key, original definition number and relevant subclauses, printed pages and first use. Identify each required definition. A page, section, equation or theorem number cannot replace a definition number. Give the author, title, edition and year in the note. Link the row and first use in both directions. Use `\Term` to display the predicate and its link.
+- Reserve `Notation` for unambiguous standard notation tied to a registered numbered definition. Letters in that column are placeholders. A term and its notation share one row. Leave the note's own assumptions, definitions, calculations and examples out of the table. Declare actual objects, domains and parameters in the body.
+- For `open set` identify the ambient space and topology. Use the usual Euclidean topology by default. Specify the subspace for relative openness. An interior-point hypothesis does not assert that the entire set is open.
+- For `measurable function` omit the two sigma-algebras only if both are unambiguous. Honor explicitly specified structures first. Use the given sigma-algebra of a probability space and name any smaller one separately. Products default to the product sigma-algebra. Otherwise use the Borel sigma-algebra of the usual or relative topology on Euclidean spaces and their subspaces. Neither side is completed by default.
+
+### 7. Checking a registered source
+
+Use the edition listed in the [source index](theory_sources.tsv). Check the original numbered definition, its parts, printed pages and equivalence in the notation of the note. Reuse an existing sense regardless of capitalization. When several editions are registered for the same sense, choose one that you can verify and use its own locator throughout. In the example, Lebl's Definition 7.1.1 and Ziemer's Definition 3.24 have different page numbers.
+
+Start with the [free reading guide](OPEN_REFERENCES.md). If the precise source is unavailable, give the mathematical conditions explicitly or supply a proof from the stated premises. Do not attribute an unverified claim to a book. For unnumbered definitions record the location privately and use formulas in the final note unless a matching numbered definition is available. Never invent a number.
+
+Keep the public tables limited to bibliographic information, locators and usage status. Record the conditions and the verification of each use locally. Exclude textbook files, page images and private paths.
+
+### 8. New sources and senses
+
+Check the existing indices first. For a new sense, make a local copy of the [review form](theory_terms_pending.tsv). Record the use, the precise limitation of existing entries and the books, sections or index terms checked. Use a definition in [MathWorld](https://mathworld.wolfram.com/) or the definition page of a named textbook published by its author, publisher or university. Record the direct public link, location, English term, domain and equivalent symbolic conditions. A title, application, example or one-way property alone cannot establish the sense. Keep incomplete or unverified candidates out of the approved index.
+
+### 9. Draft and final status
+
+Mark new candidates `pending` in the local review record. Allow them only in the recorded draft, with the symbolic definition at first use. After approval, record the date and mathematical conditions locally. Add the name, use, source and location to the public index. Use `term` only for a numbered definition meeting Rule 6. Otherwise use `formula-only`. Retain rejected proposals locally as `rejected`. In a final note, express unapproved and formula-only senses by their mathematical conditions. Flag unresolved definitions and do not report the statement as self-contained.
+
+### 10. Layout and numbering
+
+Use one version of `theorynote.cls`. The [example PDF](template/theory_note_template.pdf) shows the intended appearance. The class controls fonts, colors, margins, spacing, running heads, column widths, frames, premise wrapping, contents and links. Do not override styles locally, type display numbers or repeated group names by hand, force breaks in a premise list or shrink text to fit. See the [layout tests](template/README.md#regression-checks).
+
+Assumptions and definitions share a counter. Each A group consumes one main number. Theorems, corollaries, lemmas, propositions and counterexamples share a separate counter. Both start at 1 and continue across sections and parts. Use letters for clauses and stable keys for references. Each clause must link to its own location. Keep titles with the first line of their content. Allow front matter to span pages and repeat table headings on continuation pages. List parts and sections in reading order in the contents and bookmarks. Show the page ranges of the parts, the range of main result numbers and both proof headings when applicable.
+
+### 11. Proofs and justifications
+
+Match each proof to the statement key, order and clause labels. Link result titles and proof headings in both directions. Do the same for corresponding clause labels. Start with each clause's own premises and finish with its stated conclusion or equation reference. Share an argument only when its hypotheses hold in every clause that uses it. A citation of another clause invokes the entire implication. Verify each premise for that instance.
+
+- Use formulas throughout. `Suppose` introduces a local hypothesis, `Define` introduces notation and `Then` marks an inference. Write conditional inferences as implications. Use `Case` for branches and number `Step` entries consecutively from 1 within each proof. Local declarations consume no A or D numbers. Specify the scope of quantifiers, temporary hypotheses and branches. Cover all cases and discharge local hypotheses. Apply Rule 6 to mathematical terminology. Do not hide prose in titles, method names, citations, bibliographies or tables. The same rules apply to applications and auxiliary derivations.
+- Combine direct substitutions and chains of equalities where clear. For every other nontrivial step, cite the relevant A or D entry, result, clause, step, equation or exact standard result next to the inference. Check the hypotheses, especially for exchanges of limits, expectations, differentiation, sums and integrals. Handle zero factors, infinities, endpoints and exceptional sets. A citation alone does not check applicability. Exclude circular reasoning.
+- Cite standard results by the short name, source key, number and relevant parts in the [result index](theory_results.tsv). Before registration, verify the hypotheses and conclusion in the correct edition, preserve the result type and printed page and sort by short name ignoring case. Locate models, schemes and transition laws by section, formula or result. Distinguish the source's claim from estimates proved in the note. Reserve the definition table for definitions.
+
+## Fixed reading guide
+
+Insert the following block exactly once after the contents. Follow it with the definition table, bibliography entries and main statements in that order. Omit the table if there are no named terms. A proof may still need a bibliography entry. Normalize line endings to LF and ignore only blank lines at the two ends. Never reorder, extend, abbreviate or import the block through another file or macro. Its symbols illustrate syntax and declare no objects for the note. Changes to the common text require explicit approval.
+
+```latex
+\medskip
+\section*{How to read this note}
+\noindent Assumptions (A) and definitions (D) share one numbering sequence.
+In the full note, click the title of a result to go to its proof.
+\par\medskip
+\begingroup
+\renewcommand{\arraystretch}{1.15}
+\noindent\begin{tabular}{@{}p{7.5em}@{\hspace{1em}}p{\dimexpr\linewidth-8.5em\relax}@{}}
+    \makebox[1.3em][l]{\textbf{A}}\textbf{Suppose} & This entry states the data or assumptions.\\
+    \makebox[1.3em][l]{\textbf{D}}\textbf{Define} & This entry introduces notation. Its conditions must hold at every use.\\
+    \textbf{Then} & The conclusion follows from the assumptions in scope.\\[3pt]
+    \(u := v,\quad u = v\) & The first expression defines \(u\) in terms of \(v\). The second asserts equality.\\
+    \(f \colon X \to Y\) & The colon introduces the domain \(X\) and codomain \(Y\) of the map \(f\).\\
+    \(\{x \in X \mid P(x)\}\) & The set of all \(x\) in \(X\) such that \(P(x)\) holds.\\
+    \(\forall x \in X \colon P(x)\) & For every \(x\) in \(X\), \(P(x)\) holds.\\
+    \(\exists x \in X \colon P(x)\) & For at least one \(x\) in \(X\), \(P(x)\) holds.\\
+\end{tabular}\par
+\endgroup
+\medskip
+\noindent Read the opening quantifiers from left to right.
+Their scope extends from the colon to the end of the block.
+\par\noindent In \(\forall x \in X,\ \exists y \in Y \colon R(x, y)\), each \(x\) has at least one \(y\) with \(R(x, y)\).
+The choice of \(y\) may depend on \(x\).
+\par
+
+\medskip
+```
+
+## Verification
+
+### Final review
+
+Review each main result backwards without the proof. Then trace the hypotheses independently through its proof. Keep the review record outside the note. Supply evidence, list unresolved issues and identify the first unproved assertion. A substantive gap prevents acceptance.
+
+| Check | Evidence to record |
+|---|---|
+| Independence and simplification | From the main statements alone, identify arbitrary data, witnesses, permitted dependencies and the scope of each conclusion. Record the original cases, constants, shared witnesses and new locations as in the [review for concision](#review-for-concision). |
+| Symbols and uses | For both statement parts, record introductions, free and bound occurrences, domains and dependencies. Trace definitions, clauses and formulas to their premises. Check indices, fixed parameters, integration variables, endpoints, self-reference, out-of-domain calls and cycles. Supply derivations for mathematical implications. |
+| Premises and scope | Expand each A group. Compare the visible references, independently derived hypotheses and actual proof uses. Check omissions, redundancies, leakage between clauses and duplicate `If` lines. Report displayed and expanded counts. Hide the preceding clause and check that every premise remains clear. |
+| Wording and sources | Match senses, numbers, subclauses, scope, first use, row order and links against the approved indices and actual sources. Record pending items in drafts and approvals at release. Check the literal and rendered guide. |
+| Proofs | Check each inference, its direction, conditions, justification and discharge of local assumptions. Confirm the exact conclusion and reciprocal links for each clause. Make sure a cited supplementary result adds no unlisted assumptions. |
+| Output | Compile to stable references. Inspect every page, section, range, contents entry, bookmark, formula, page break, number, visible premise and link target. Exclude overflow, missing labels and ambiguous wraps. If requested, compare the statements-only edition clause by clause. Keep just the front matter and main statements, with no dangling proof links. |
+| Formal verification | For each Lean claim, give its declaration, hypotheses, quantifiers, objects, extended values and conclusion. Record input versions, actual build, placeholders and axiom audit. Distinguish machine-checked results, assumed facts and paper arguments. Say when Lean was not run. Do not transfer verification from an earlier version. |
+
+Run [check_note.py](check_note.py) with an independent manifest for the current template. Use the corresponding historical checker for frozen drafts. These tools check only the encoded structure, syntax and dependencies. They cannot certify arbitrary well-definedness, weakest possible assumptions or proof validity. After changing the class, macros, checker or supported syntax, run the [template regression checks](template/README.md#regression-checks). Add passing and failing examples for previously unsupported syntax or layouts before accepting them.
