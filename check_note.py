@@ -20,16 +20,16 @@ HOME = Path(__file__).resolve().parent
 CLASS = r"\documentclass{theorynote}"
 RESULTS = {"theorem", "corollary", "lemma", "proposition", "counterexample"}
 TITLES = {"section", "subsection", "subsubsection"}
-PREMISE_ROLES = {"Let", "Suppose"}
+PREMISE_ROLES = {"Let", "ForLet", "Suppose"}
 ENTRY_ROLES = PREMISE_ROLES | {"Define"}
 ARGS = {
     "section": 1, "subsection": 1, "subsubsection": 1, "Source": 7, "Book": 2,
     "Let": 2, "Suppose": 2, "Define": 2, "Premises": 1, "Conclusion": 1, "Then": 1,
     "ResultPart": 1, "SupplementaryResults": 0, "Proofs": 0, "MainProofs": 0,
     "SupplementaryProofs": 0, "ProofPart": 1, "Step": 0, "ProofLine": 2,
-    "ProofDisplay": 1, "ProofAligned": 1, "FormulaPart": 2,
+    "ForLet": 3, "ProofForLet": 2, "ProofDisplay": 1, "ProofAligned": 1, "FormulaPart": 2,
 }
-PROOF_LINES = {"ProofDisplay", "ProofAligned", "ProofLine"}
+PROOF_LINES = {"ProofDisplay", "ProofAligned", "ProofLine", "ProofForLet"}
 KEY = r"[A-Za-z][A-Za-z0-9_-]*"
 ATOM = r"(?:\\math(?:bb|cal|sf|scr|frak)\{[A-Za-z]\}|\\[A-Za-z]+|[A-Za-z])"
 GREEK = set("alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa "
@@ -49,9 +49,13 @@ TERM = re.compile(r"\\Term\{("+KEY+r")\}\{([^{}]+)\}")
 NAMES = ATOM + r"(?:\s*,\s*" + ATOM + r")*"
 VARIABLES = r"(" + NAMES + r"|\(\s*" + NAMES + r"\s*\))"
 BINDER = re.compile(r"\\(?:forall|exists)\b!?\s*" + VARIABLES + r"\s*\\(?:in|subseteq)\b")
-FAMILY_SUBJECT = re.compile(r"\(\s*(" + ATOM + r")\s*_\s*(?:\{\s*(" + ATOM +
+FAMILY_SUBJECT = re.compile(r"\(\s*(" + ATOM + r")\s*_\s*(?:\{\s*(" + NAMES +
                             r")\s*\}|(" + ATOM + r"))\s*\)")
-FAMILY_INDEX = re.compile(r"\s*_\s*\{\s*(" + ATOM + r")\s*\\in\b")
+FAMILY_INDEX = re.compile(r"\s*_\s*\{\s*" + VARIABLES + r"\s*\\in\b")
+FOR_INDEX = re.compile(r"\s*" + VARIABLES + r"\s*\\in\b")
+# A direct family name can use scripts in either order or function arguments.
+FAMILY_NAME = re.compile(r"(" + ATOM + r")((?:\s*(?:[_^]\s*(?:" + ATOM +
+                         r"|\{\s*" + NAMES + r"\s*\})|\(\s*" + NAMES + r"\s*\)))+)")
 INDEX = re.compile(r"\\(?:lim|limsup|liminf|sum|prod|sup|inf|min|max|bigcap|bigcup)_\{"
                    r"\s*("+NAMES+r")\s*(?:\\(?:to|in|ge|le)\b|[=<>])")
 
@@ -285,22 +289,63 @@ def binding_ranges(expr, strict):
     return bound
 
 
-def declaration_heads(expr, where):
+def declaration_tokens(expr):
+    """Commas in X_{i,j}, intervals and argument lists do not split declarations."""
+    scripts = [(m.end(), argument(expr, m.end())[1]) for m in re.finditer(r"[_^]\s*(?=\{)", expr)]
+    return [t for t in list(logical_groups(expr))[-1][3]
+            if not any(a <= t.start() < b for a, b in scripts)]
+
+
+CONDITIONS = CONNECTIVES | {"=", "<", ">", r"\le", r"\leq", r"\ge", r"\geq",
+                            r"\ne", r"\notin", r"\equiv", r"\approx", r"\neg"}
+
+
+def family_indices(expr, where):
+    """Read the For header left to right. Only earlier indices bind in a domain."""
+    require(not re.search(r"\\Formula|\\\\|\\ClauseBreak\b", expr),
+            f"{where}: use one index header")
+    expr = strip_layout(formula_body(expr, where))
+    tokens = declaration_tokens(expr)
+    local, external = set(), set()
+    pos = 0
+    while True:
+        head = FOR_INDEX.match(expr, pos)
+        require(head, f"{where}: expected an index or tuple and its domain after For")
+        names = re.findall(ATOM, head[1])
+        require(all(v.isalpha() or v[1:] in GREEK for v in names),
+                f"{where}: invalid index name")
+        require(len(set(names)) == len(names) and not local.intersection(names),
+                f"{where}: duplicate index")
+        comma = next((t for t in tokens if t.start() >= head.end() and t[0] == ","), None)
+        domain = expr[head.end():comma.start() if comma else len(expr)].strip()
+        invalid = CONDITIONS | QUANTIFIERS | {r"\in", r"\subseteq", r"\colon", "|", r"\mid"}
+        require(domain and not domain.endswith((":", ";")) and
+                not any(t[0] in invalid for t in declaration_tokens(domain)),
+                f"{where}: expected an index domain without extra conditions")
+        external.update(math_symbols(domain, True) - local)
+        require(not external.intersection(names), f"{where}: circular or forward index dependency")
+        local.update(names)
+        if not comma:
+            return local, external
+        pos = comma.end()
+
+
+def declaration_heads(expr, where, indices=frozenset()):
     """Read typed subjects, excluding local indices and symbols in the type."""
     expr = strip_layout(expr)
-    forbidden = CONNECTIVES | {"=", "<", ">", r"\le", r"\leq", r"\ge",
-                               r"\geq", r"\ne", r"\notin", r"\equiv", r"\approx", r"\neg"}
-    tokens = list(logical_groups(expr))[-1][3]
+    tokens = declaration_tokens(expr)
     require(not any(t[0] in QUANTIFIERS for t in tokens),
             f"{where}: Let needs a named object or family, not a quantified clause")
-    require(not any(t[0] in forbidden for t in tokens), f"{where}: move independent conditions to Suppose")
+    require(not any(t[0] in CONDITIONS for t in tokens), f"{where}: move independent conditions to Suppose")
     names = set()
     pos = 0
     while pos < len(expr):
         family = FAMILY_SUBJECT.match(expr, pos)
         if family:
             index = FAMILY_INDEX.match(expr, family.end())
-            require(index and index[1] == (family[2] or family[3]) and index[1] != family[1],
+            ids = re.findall(ATOM, family[2] or family[3])
+            require(index and re.findall(ATOM, index[1]) == ids and len(set(ids)) == len(ids)
+                    and family[1] not in ids and not indices,
                     f"{where}: missing or mismatched family index")
             # Skip the membership marker in the index, including nested
             # braces in its domain, before reading the type of the family.
@@ -312,7 +357,22 @@ def declaration_heads(expr, where):
         if family:
             require(not expr[pos:marker.start()].strip(), f"{where}: unexpected family suffix")
         subject = family[1] if family else expr[pos:marker.start()].strip()
-        if re.fullmatch(VARIABLES, subject):
+        if indices:
+            if subject.startswith("(") and subject.endswith(")"):
+                subject = subject[1:-1].strip()
+            # Match an entire name at a time. The commas in x_{i,j} and
+            # x(i,j) belong to one subject, those in x_i, y_i separate two.
+            while True:
+                item = FAMILY_NAME.match(subject)
+                require(item and indices <= set(re.findall(ATOM, item[2])),
+                        f"{where}: each declared family must carry all For indices")
+                names.add(item[1])
+                rest = subject[item.end():].lstrip()
+                if not rest:
+                    break
+                require(rest.startswith(","), f"{where}: expected a list of family names")
+                subject = rest[1:].lstrip()
+        elif re.fullmatch(VARIABLES, subject):
             names.update(re.findall(ATOM, subject))
         else:
             # Indexed or parametrized families declare only the base symbol.
@@ -453,7 +513,11 @@ class Audit:
         require(self.term_use.setdefault(tag, at) == first, f"wrong first use: {tag}")
         return " "
 
-    def formula(self, expr, where, role, active=None, *, aligned=False):
+    def formula(self, expr, where, role, active=None, *, aligned=False, indices=None):
+        local, external = set(), set()
+        if indices is not None:
+            local, external = family_indices(indices, where)
+            role = "Let"
         parts = {}
         if re.match(r"\\FormulaParts\b", expr):
             require(not aligned, f"{where}: ProofAligned already supplies its rows")
@@ -465,7 +529,9 @@ class Audit:
         else:
             expr = formula_body(expr, where, aligned=aligned)
         if role == "Let":
-            subjects = set().union(*(declaration_heads(body, where) for body in (parts.values() or [expr])))
+            subjects = set().union(*(declaration_heads(body, where, local)
+                                     for body in (parts.values() or [expr])))
+            require(not subjects & (local | external), f"{where}: family used in its own index header")
             expr = expr.replace(r"\text{be a set}", " ")
         expr = TERM.sub(lambda m: self.term(m, where, role), expr)
         require((":=" in expr) == (role == "Define"), f"{where}: check definition vs assertion")
@@ -475,7 +541,7 @@ class Audit:
             if ref_only:
                 require(ref_only[1] == "EqRef" and role == "Then", "empty proof assertion")
                 return
-        free = math_symbols(expr, not self.proof)
+        free = (math_symbols(expr, not self.proof) - local) | external
         if self.manifest is None:
             return
         if self.proof:
@@ -518,7 +584,7 @@ class Audit:
             require(used <= active, f"{where}: missing conditions {sorted(used-active)}")
 
     def declare(self, c):
-        name, expr = c.args
+        name, expr = c.args[0], c.args[-1]
         kind = c.name
         require(not self.result and not self.proof and key(name) not in self.entries and
                 (name not in self.groups or name == self.group), f"invalid or duplicate entry {name}")
@@ -535,7 +601,7 @@ class Audit:
         else:
             self.number += 1
             self.labels[name] = (("A" if kind in PREMISE_ROLES else "D") + str(self.number), "")
-        self.formula(expr, name, kind)
+        self.formula(expr, name, kind, indices=c.args[1] if kind == "ForLet" else None)
 
     def open_group(self, label, group):
         require(not self.group and not self.result and key(group) not in self.labels,
@@ -699,9 +765,10 @@ class Audit:
                 self.proofs[self.proof].append(name)
             self.proof_rows += 1
             role = args[0] if n == "ProofLine" else "Then"
-            require(role in ENTRY_ROLES | {"Then", "Case"}, "unregistered proof role")
+            require(role in {"Let", "Suppose", "Define", "Then", "Case"}, "unregistered proof role")
             require(re.fullmatch(r"[\s,]*", REF.sub(self.reference, c.option)), "unregistered justification")
-            self.formula(args[-1], name, role, aligned=n == "ProofAligned")
+            self.formula(args[-1], name, role, aligned=n == "ProofAligned",
+                         indices=args[0] if n == "ProofForLet" else None)
 
     def check_aux(self, aux):
         records = re.findall(r"\\newlabel\{tn:([^{}]+)\}\{\{([^{}]*)\}\{[^{}]*\}\{([^{}]*)\}", aux)

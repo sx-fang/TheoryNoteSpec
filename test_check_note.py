@@ -6,7 +6,8 @@ import re
 import unittest
 from unittest.mock import patch
 
-from check_note import audit_note, declaration_heads, formula_body, formula_parts, math_symbols, standalone
+from check_note import (audit_note, declaration_heads, family_indices, formula_body, formula_parts,
+                        math_symbols, standalone)
 from check_premises import check_rows
 from check_proof_language import approved_terms, check_proofs, table
 from check_reading_guide import check_guide, template
@@ -19,15 +20,16 @@ SPEC = (ROOT / "theory_note_spec.md").read_text(encoding="utf-8")
 GUIDE = (ROOT / "OPEN_REFERENCES.md").read_text(encoding="utf-8")
 CLS = (BASE.parent / "theorynote.cls").read_text(encoding="utf-8")
 SECOND = r"\Premises{space,map,fixed,path,vanishing}"
+PATH = r"\ForLet{path}{i \in \mathbb{N}_{0}}{x_{i} \in X}"
 
 
 class TemplateChecks(unittest.TestCase):
-    def reject(self, pairs):
+    def reject(self, pairs, tex=TEX):
         for old, new in pairs:
             with self.subTest(old=old, new=new):
-                self.assertIn(old, TEX)
+                self.assertIn(old, tex)
                 with self.assertRaises(ValueError):
-                    audit_note(TEX.replace(old, new, 1), DATA)
+                    audit_note(tex.replace(old, new, 1), DATA)
 
     def test_normal(self):
         note = audit_note(TEX, DATA)
@@ -79,7 +81,7 @@ class TemplateChecks(unittest.TestCase):
             audit_note(extra.replace(r"d(x, p) \le \frac", r"d(x, u) \le \frac"), DATA)
         self.reject([
             (r"\Let{point}", r"\Suppose{point}"),
-            (r"\Let{path}", r"\Suppose{path}"),
+            (PATH, r"\Suppose{path}{\forall i\in\mathbb{N}_0\colon x_i\in X}"),
             (r"\Suppose{invariance}", r"\Let{invariance}"),
             (r"\Let{point}{p \in X}", r"\Let{point}{T(p) \in X}"),
             (r"\Let{point}{p \in X}", r"\Let{point}{p \in X,\quad T(p) = p}"),
@@ -96,6 +98,7 @@ class TemplateChecks(unittest.TestCase):
             (r"A\colon M\times I\times X\to 2^{U}", {"A"}),
             (r"U\colon M\to 2^{V}", {"U"}),
             (r"(x_i)_{i\in I}\in X^I", {"x"}),
+            (r"(x_{i,j})_{(i,j)\in J}\in X^J", {"x"}),
             (r"(x_{i})_{i\in I}\in\prod_{i\in I}X_i", {"x"}),
             (r"x\in\{y\in X\mid\forall i\in I\colon P(y,i)\}", {"x"}),
             (r"(X,d)\ \Term{metric}{be a metric space}", {"X", "d"}),
@@ -107,30 +110,34 @@ class TemplateChecks(unittest.TestCase):
                      r"\forall l\in M\ \forall n\in I\colon A_{n}^{l}\colon X\to 2^{U}",
                      r"\forall l\in M\colon U(l)\subseteq V", r"x\in X,\\\forall j\in I\colon z_j\in X",
                      r"(x_i)_{j\in I}\in X^I", r"(x_i)_{i\in }\in X^I", r"(x_i)_{i\in I}",
+                     r"(x_{i,j})_{(j,i)\in J}\in X^J", r"(x_{i,i})_{(i,i)\in J}\in X^J",
                      r"p\in X,\quad T(p)=p", r"x\in X \land P(x)", r"x\in "]:
             with self.subTest(expr=expr), self.assertRaises(ValueError):
                 declaration_heads(expr, "example")
 
     def test_let_names_a_family_and_binds_only_its_index(self):
         original = r"(x_{i})_{i \in \mathbb{N}_{0}} \in X^{\mathbb{N}_{0}}"
-        self.assertIn(original, TEX)
+        self.assertIn(PATH, TEX)
+        tex = TEX.replace(PATH, r"\Let{path}{" + original + "}")
+        self.assertEqual(audit_note(tex, DATA).conditions, audit_note(TEX, DATA).conditions)
+        self.assertEqual(math_symbols(r"(x_{i,j})_{(i,j)\in J}\in X^J", True), {"x", "J", "X"})
         self.assertEqual(math_symbols(original, True), {"x", r"\mathbb{N}", "X"})
         self.assertEqual(math_symbols(r"(x_i)_{i\in I}\in X^I,\quad P(i)", True),
                          {"x", "I", "X", "P", "i"})
         self.assertEqual(math_symbols(r"(x_i)_{i\in I(i)}\in X^I", True), {"x", "i", "I", "X"})
-        mapped = TEX.replace(original, r"x\colon\mathbb{N}_{0}\to X")
+        mapped = tex.replace(original, r"x\colon\mathbb{N}_{0}\to X")
         self.assertEqual(audit_note(mapped, DATA).conditions, audit_note(TEX, DATA).conditions)
         families = (r"\FormulaParts{}{\FormulaPart{a}{" + original +
                     r"}\FormulaPart{b}{z\colon\mathbb{N}_{0}\to X}}")
         data = copy.deepcopy(DATA)
         data["entries"]["path"]["introduces"].append("z")
-        note = audit_note(TEX.replace(original, families), data)
+        note = audit_note(tex.replace(original, families), data)
         self.assertEqual(note.symbols["z"], "path")
         for bad in [families.replace(r"z\colon", r"z_{i}\colon"),
                     families.replace("{}", r"{\forall i\in\mathbb{N}_{0}\colon}"),
                     families.replace("{}", r"{\exists i\in\mathbb{N}_{0}\colon}")]:
             with self.subTest(bad=bad), self.assertRaises(ValueError):
-                audit_note(TEX.replace(original, bad), data)
+                audit_note(tex.replace(original, bad), data)
         self.reject([
             (original, r"\forall i \in \mathbb{N}_{0} \colon x_{i} \in X"),
             (original, r"\FormulaRows{\forall i\in\mathbb{N}_{0}\colon\\x_i\in X}"),
@@ -139,7 +146,132 @@ class TemplateChecks(unittest.TestCase):
             (r"\ProofLine{Let}{\eta", r"\ProofLine{Let}{\forall i\in X\colon\eta"),
             (r"\Let{space}", r"\Introduce{space}"),
             (r"\ProofLine{Let}", r"\ProofLine{Introduce}"),
-        ])
+        ], tex)
+
+    def test_index_headers_bind_left_to_right(self):
+        for header, local, deps in [
+            (r"i,j\in I", {"i", "j"}, {"I"}),
+            (r"i\in\varnothing", {"i"}, set()),
+            (r"(i,j)\in J", {"i", "j"}, {"J"}),
+            (r"i\in I,\quad j\in J_i, k\in K_{i,j}", {"i", "j", "k"}, {"I", "J", "K"}),
+            (r"(\ell,n)\in M\times I", {r"\ell", "n"}, {"M", "I"}),
+            (r"i\in [0,1), (j,k)\in H(i,t)", {"i", "j", "k"}, {"H", "t"}),
+            (r"i\in\{s\in I\mid s>0\}, j\in J_i", {"i", "j"}, {"I", "J"}),
+        ]:
+            with self.subTest(header=header):
+                self.assertEqual(family_indices(header, "test"), (local, deps))
+        for header in ["", "i", r"i\in ", r"i\in I,", r"i\in I, j", r"(i,i)\in J",
+                       r"i\in I, i\in J", r"i\in I_i", r"i\in I_j, j\in J",
+                       r"i,j\in I_i", r"i\in I\colon", r"\forall i\in I", r"i\in I, j>0",
+                       r"i\in I\land i>0", r"i\in I\in J", r"i\in I\\j\in J", r"\in\in I"]:
+            with self.subTest(header=header), self.assertRaises(ValueError):
+                family_indices(header, "test")
+
+    def test_for_let_declares_only_the_families(self):
+        for header, body in [
+            (r"i,j\in I", r"x_{i,j}, y_{i,j}\in X_{i,j}"),
+            (r"(i,j)\in J", r"(x_{i,j}, y_{i,j})\ \Term{metric}{be a metric space}"),
+            (r"i\in I, j\in J_i", r"x_{i,j}\in X_{i,j}, y(i,j)\subseteq Y_j"),
+            (r"(\ell,n)\in M\times I", r"x_n^\ell\colon X\to Y,\quad y^\ell_n\in Y"),
+            (r"(i,j,k)\in J", r"x_{i,j,k}\in X, y(i,j,k)\colon X\to X"),
+        ]:
+            with self.subTest(body=body):
+                indices, _ = family_indices(header, "test")
+                self.assertEqual(declaration_heads(body, "test", indices), {"x", "y"})
+        data = copy.deepcopy(DATA)
+        data["entries"]["path"]["introduces"].append("y")
+        source = TEX.replace(PATH, r"\ForLet{path}{i,j\in\mathbb{N}_0}"
+                                   r"{\FormulaRows{x_{i,j}\in X,\\y_{i,j}\in X}}")
+        note = audit_note(source, data)
+        self.assertEqual(note.symbols["y"], "path")
+        self.assertNotIn("j", note.symbols)
+        self.assertEqual(note.conditions["path"], {"space", "path"})  # D5 is a definition.
+        with self.assertRaisesRegex(ValueError, "undeclared"):
+            audit_note(source.replace(r"x_{i + 1}", r"x_{i + j}"), data)
+        for missing in ["powers", "space"]:
+            bad = copy.deepcopy(data)
+            bad["entries"]["path"]["needs"].remove(missing)
+            with self.assertRaisesRegex(ValueError, "missing dependency"):
+                audit_note(source, bad)
+        data["entries"]["path"]["introduces"].append("i")
+        with self.assertRaisesRegex(ValueError, "introduced symbols"):
+            audit_note(source, data)
+
+    def test_dependent_family_premises(self):
+        front = TEX.split(r"\section*{Sources of definitions}", 1)[0]
+        tex = front + r"""\MainStatements
+\section{Indexed sets}
+\begin{assumption}{Domains}{domains}
+  \Let{outer}{I\ \text{be a set}}
+  \ForLet{middle}{i\in I}{J_i\ \text{be a set}}
+  \ForLet{inner}{i\in I, j\in J_i}{K_{i,j}\ \text{be a set}}
+\end{assumption}
+\ForLet{array}{i\in I, j\in J_i, k\in K_{i,j}}{a_{i,j,k}\in\mathbb{R}}
+\begin{lemma}{Nonnegative squares}{squares}
+  \Premises{domains,array}
+  \Conclusion[positive]{\forall i\in I\ \forall j\in J_i\ \forall k\in K_{i,j}\colon a_{i,j,k}^2\ge 0}
+\end{lemma}
+\Proofs
+\MainProofs
+\begin{noteproof}{squares}
+  \ProofLine[\EntryRef{domains},\EntryRef{array}]{Then}{\EqRef{positive}}
+\end{noteproof}
+\end{document}"""
+        data = {
+            "groups": [{"key": "domains", "members": ["outer", "middle", "inner"]}],
+            "entries": {
+                "outer": {"introduces": ["I"], "needs": []},
+                "middle": {"introduces": ["J"], "needs": ["outer"]},
+                "inner": {"introduces": ["K"], "needs": ["outer", "middle"]},
+                "array": {"introduces": ["a"], "needs": ["outer", "middle", "inner"]},
+            },
+            "clauses": [{"name": "squares", "references": ["domains", "array"],
+                         "premises": ["outer", "middle", "inner", "array"]}],
+        }
+        note = audit_note(tex, data)
+        self.assertEqual(note.labels["inner"], ("A1(c)", "Domains"))
+        self.assertEqual(set(note.symbols), {"I", "J", "K", "a"})
+        self.assertEqual(check_rows(tex, data)["squares"], list(data["entries"]))
+        with self.assertRaisesRegex(ValueError, "missing prerequisites"):
+            audit_note(tex.replace("{domains,array}", "{outer,middle,array}"), data)
+        with self.assertRaisesRegex(ValueError, "undeclared"):
+            audit_note(tex.replace(r"\forall k\in K_{i,j}", ""), data)
+
+    def test_for_let_rejects_wrong_scope_or_role(self):
+        self.reject([(PATH, replacement) for replacement in [
+            r"\ForLet{path}{i\in Z}{x_i\in X}",
+            r"\ForLet{path}{i\in x}{x_i\in X}",
+            r"\ForLet{path}{i\in X}{i_i\in X}",
+            r"\ForLet{path}{i\in X}{x\in X_i}",
+            r"\ForLet{path}{i,j\in X}{x_i\in X_j}",
+            r"\ForLet{path}{i,j\in X}{x_i+j\in X}",
+            r"\ForLet{path}{i\in X}{x_{i+1}\in X}",
+            r"\ForLet{path}{(i,j)\in X}{x_{i,j},y_i\in X}",
+            r"\ForLet{path}{i\in X}{x_i:=p}",
+            r"\ForLet{path}{i\in X}{x_i\in X,\quad x_i=p}",
+            r"\ForLet{path}{i\in X}{\exists x_i\in X\colon T(x_i)=x_i}",
+            r"\ForLet{path}{i\in X}{\forall j\in X\colon x_i\in X}",
+            r"\For{i\in X}\Let{path}{x_i\in X}",
+            r"\Let{path}{x_i\in X\text{ for }i\in X}",
+        ]])
+
+    def test_indexed_group_and_proof_declarations(self):
+        point = r"\Let{point}{p \in X}"
+        # Change only the declaration in this syntax fixture to exercise A4(a).
+        grouped = TEX.replace(point, r"\ForLet{point}{i\in X}{p_i\in X}")
+        note = audit_note(grouped, DATA)
+        self.assertEqual(note.labels["point"], ("A4(a)", "Fixed point"))
+        self.assertEqual(note.groups, audit_note(TEX, DATA).groups)
+        step = r"\ProofLine{Let}{\eta"
+        proof = r"\ProofForLet[\EntryRef{space}]{i\in X,j\in X}{y_{i,j}\in X}"
+        local = TEX.replace(step, proof + step)
+        self.assertEqual(audit_note(local, DATA).symbols, audit_note(TEX, DATA).symbols)
+        self.assertEqual(check_proofs(local)["proofs"], 3)
+        self.reject([(step, bad + step) for bad in [
+            proof.replace("y_{i,j}", "y_i"), proof.replace("j\\in X", "i\\in X"),
+            proof.replace(r"i\in X", r"i\in [0,N]"), proof.replace("{space}", "{unknown}"),
+            r"\ProofLine{ForLet}{y_i\in X}", r"\ForLet{local}{i\in X}{y_i\in X}",
+        ]])
 
     def test_let_uses_be_and_assertions_keep_is(self):
         self.reject([("be a metric space", "is a metric space"),
@@ -440,7 +572,7 @@ class TemplateChecks(unittest.TestCase):
             ("p) = p}", "p) = p_{w}}"),
             ("T(p) = p", r"T(p) = \alpha"),
             ("r(x) := d(x, T(x))", "r(x) := r(x)"),
-            (r"\Let{path}", r"\Let{space}"),
+            (r"\ForLet{path}", r"\ForLet{space}"),
             (r"\Define{residual}", r"\Suppose{residual}"),
             ("T(p) = p", "T(p) := p"),
             (r"\ResultRef{variation}", r"\ResultRef{estimate}"),

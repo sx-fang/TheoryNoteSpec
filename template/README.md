@@ -23,17 +23,34 @@ Put related data and conditions together before first use. In A4, `point` declar
 
 Use `fixed` in the premise list when both members are needed. Use `point` alone when only the given point is needed. An existence hypothesis such as `\Suppose{existence}{\exists p \in X \colon T(p) = p}` binds `p` locally. It provides no named point for later entries.
 
-When migrating a mixed `\Suppose`, move the free data into `\Let`. Keep the original domains, quantifier order and witness dependencies. Update references, the manifest and the audit after splitting the entry.
+When migrating a mixed `\Suppose`, move the free data into `\Let` or `\ForLet`. Keep the original domains, quantifier order and witness dependencies. Update references, the manifest and the audit after splitting the entry.
 
-Write `\Let{space}{(X, d)\ \Term{metric}{be a metric space}}` for the typed pair in A1. Use `is` or `are` when asserting a property. For an indexed input, name the entire object as in A6.
+Write `\Let{space}{(X, d)\ \Term{metric}{be a metric space}}` for the typed pair in A1. Use `is` or `are` when asserting a property. The checker accepts `\in`, `\subseteq`, `\colon ... \to`, a registered type or the bare set declaration in [Rule 6](../theory_note_spec.md#6-controlled-language-and-standard-terms).
+
+### Indexed families
+
+Use `\ForLet{key}{indices}{declaration}` for a given family. A6 is one premise.
 
 ```tex
-\Let{path}{(x_{i})_{i \in \mathbb{N}_{0}} \in X^{\mathbb{N}_{0}}}
+\ForLet{path}{i \in \mathbb{N}_{0}}{x_{i} \in X}
 ```
 
-Only `x` goes in `introduces`. The index `i` is local. An equivalent map declaration is `\Let{path}{x \colon \mathbb{N}_{0} \to X}`. When the target depends on the index, retain that dependence, for example with $(x_i)_{i\in I}\in\prod_{i\in I}X_i$ for a given family in the specified product. A quantified condition on existing data stays in `\Suppose`. A pointwise definition stays in `\Define`. Never prefix a quantified clause or a shared quantifier block with `Let`.
+Only `x` goes in `introduces`. Include the dependencies of both the index domain and the type in `needs`. Bind `i` again in D7. Equivalent alternatives here are `\Let{path}{(x_i)_{i \in \mathbb{N}_0} \in X^{\mathbb{N}_0}}` and `\Let{path}{x \colon \mathbb{N}_0 \to X}`.
 
-The checker reads simple names, lists, typed tuples and indexed families. Use `\in`, `\subseteq`, `\colon ... \to`, a registered type or the bare set declaration in [Rule 6](../theory_note_spec.md#6-controlled-language-and-standard-terms). Check separately that the chosen type preserves the original range and carries no hidden hypothesis.
+Choose the header that preserves the original range. Each example assumes its domains and types have already been introduced.
+
+```tex
+\ForLet{square}{i, j \in I}{a_{i,j} \in E}
+\ForLet{pairs}{(i,j) \in J}{x_{i,j} \in X_{i,j}}
+\ForLet{maps}{(\ell,n) \in M \times I}{A_n^\ell \colon X \to Y}
+\ForLet{nested}{i \in I, j \in J_i, k \in K_{i,j}}{u_{i,j,k} \in U_{i,j,k}}
+```
+
+The first header ranges over $I\times I$. The second ranges only over pairs in $J$. In the last, $J_i$ may depend on $i$ and $K_{i,j}$ on both earlier indices. Show all bound indices on each declared family. The indices expire at the end of the entry. A quantified property of given data belongs in `\Suppose` and a pointwise formula defining notation in `\Define`. Keep a claim of pointwise existence in its original logical role. It supplies no named family.
+
+The class inserts the comma before `let` and can break the line there. Use `\FormulaRows` in the declaration argument for a long type. Keep the header on one line. In proofs use `\ProofForLet[references]{indices}{declaration}` for local data, without an A number. Justify any choice of witnesses.
+
+The checker accepts direct indices in subscripts, superscripts and argument lists. For a shifted or transformed index, declare the family over its actual domain and use the transformed index when applying it. Check separately that the type preserves the original range and carries no hidden hypothesis.
 
 ## One implication per clause
 
@@ -63,7 +80,8 @@ In [Theorem 2](theory_note_template.tex), clause (a) uses A8, including both the
 | Front matter | Put `\Source{key}{term}{notation}{source}{definition}{page}{first-entry}` in `sources`. Leave notation empty or enclose it in `\(...\)`. Use `--` for a page range. Follow the table with `\Book{source}{bibliographic data}`. Use `\Term{key}{complete predicate}` in a formula. Omit the table and its heading when there are no registered terms. |
 | Parts | Use `\MainStatements`, optional `\SupplementaryResults`, `\Proofs`, `\MainProofs` and, if needed, `\SupplementaryProofs` in this order. Organize the first two parts with `\section{title}` and subordinate headings. |
 | Entries | Use `\Let{key}{formula}` for given objects, `\Suppose{key}{formula}` for conditions on them and `\Define{key}{formula}` with `:=` for defined notation. The class supplies the final period. |
-| Assumptions | Use `\begin{assumption}{short title}{group-key}` and `\end{assumption}`. In a singleton group, reuse the group key for `\Let` or `\Suppose`. Otherwise give each member a separate key. A `\Define` may appear between members, as in A2(a), D3, A2(b). |
+| Indexed data | Use `\ForLet{key}{indices}{declaration}` for one A entry or group member and `\ProofForLet[references]{indices}{declaration}` in a proof. |
+| Assumptions | Use `\begin{assumption}{short title}{group-key}` and `\end{assumption}`. In a singleton group, reuse the group key for `\Let`, `\ForLet` or `\Suppose`. Otherwise give each member a separate key. A `\Define` may appear between members, as in A2(a), D3, A2(b). |
 | Results | The environments `theorem`, `corollary`, `proposition`, `lemma` and `counterexample` take `{short title}{result-key}`. Citing a whole group includes every A member. Cite individual keys for a subset. |
 | Proofs | Use `\begin{noteproof}{result-key}` and `\end{noteproof}`. Match each statement clause with `\ProofPart{a}`, etc. The counter for `\Step` runs through the proof. The role in `\ProofLine[references]{role}{formula}` is `Let`, `Suppose`, `Define`, `Then` or `Case`. Local parameters take no A number. Use `\ProofDisplay[references]{formula}` or `\ProofAligned[references]{aligned content}` for displayed inferences. |
 | Justifications | Separate references with commas. Use `\EntryRef{entry}`, `\ResultRef{result}`, `\PartRef{result}{letter}`, `\StepRef{earlier-step-in-this-clause}`, `\EqRef{equation-in-this-clause}` or `\Basis{short name}{source}{locator}`. Cite the specific clause of a multipart result. |
@@ -120,7 +138,7 @@ The earlier source tuple `{Ziemer 2017}{3.24}{40--41}` is also valid with the co
 Trace dependencies from the mathematical statements and proofs. Maintain the manifest separately, in declaration order.
 
 - `groups` gives the `key` and A `members` of each group. When definitions intervene, add `entries` in the exact order inside the box, including D entries. Maintain the group title only in the source.
-- `entries` maps every A member, standalone A entry and D entry to `introduces` and `needs`. Record the new free symbols for `Let`, an empty list for `Suppose` and the new notation for `Define`. Record just the base symbol, for example `"\\delta"` in JSON for $\delta_i$. Bind the index separately. List all direct dependencies in `needs`.
+- `entries` maps every A member, standalone A entry and D entry to `introduces` and `needs`. Record the new free symbols for `Let` and `For …, let`, an empty list for `Suppose` and the new notation for `Define`. Record just the base symbol, for example `"\\delta"` in JSON for $\delta_i$. Bind the index separately. List all direct dependencies in `needs`.
 - Each record in `clauses` has a unique `name`, such as `iteration:b`. List the expected display keys in `references` and the individual A hypotheses actually needed in `premises`. Trace dependencies through D entries without listing them as premises.
 
 For Theorem 1, Theorem 2(a), Theorem 2(b) and Lemma 3, the printed counts are 3, 5, 5 and 2. The expanded counts are 6, 9, 8 and 2. Lemma 3 uses A1 and A2(a) and requires no contraction constant.

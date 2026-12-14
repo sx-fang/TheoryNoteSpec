@@ -64,17 +64,7 @@ class Layout(unittest.TestCase):
         aux = (build / "rows.aux").read_text(encoding="utf-8")
         return build / "rows.pdf", aux
 
-    def test_rows(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path, aux = self.compile_fixture(folder, SOURCE)
-            target = re.search(r"\\newlabel\{tn:families:b\}\{\{D4\(b\)\}\{2\}\{\}\{([^{}]+)\}", aux)
-            self.assertIsNotNone(target)
-            with pdfplumber.open(path) as pdf:
-                self.assertEqual(len(pdf.pages), 2)
-                destinations = [a["data"].get("A", {}).get("D") for a in pdf.pages[1].annots]
-                self.assertTrue(any(d in (target[1], target[1].encode()) for d in destinations))
-                chars = [c for page in pdf.pages for c in page.chars]
-
+    def baselines(self, chars):
         # Group by the text baseline, not the bounding box of a glyph.
         lines = {}
         for char in chars:
@@ -89,6 +79,18 @@ class Layout(unittest.TestCase):
             if text.endswith("."):
                 self.assertGreater(len(line), 1, "isolated period")
                 self.assertAlmostEqual(line[-2]["x1"], line[-1]["x0"], delta=1)
+        return rows
+
+    def test_rows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path, aux = self.compile_fixture(folder, SOURCE)
+            target = re.search(r"\\newlabel\{tn:families:b\}\{\{D4\(b\)\}\{2\}\{\}\{([^{}]+)\}", aux)
+            self.assertIsNotNone(target)
+            with pdfplumber.open(path) as pdf:
+                self.assertEqual(len(pdf.pages), 2)
+                destinations = [a["data"].get("A", {}).get("D") for a in pdf.pages[1].annots]
+                self.assertTrue(any(d in (target[1], target[1].encode()) for d in destinations))
+                rows = self.baselines(c for page in pdf.pages for c in page.chars)
 
         # Every lead, including its number, must share the first mathematical
         # baseline. Continuations start under the first symbol in that entry.
@@ -144,6 +146,54 @@ class Layout(unittest.TestCase):
                 line = line[3:]
             self.assertAlmostEqual(line[0]["x0"], body, delta=0.5)
         self.assertGreater(gap(parts[3], parts[4]), gap(parts[2], parts[3]) + 2)
+
+    def test_for_let(self):
+        source = r"""\documentclass{theorynote}
+\begin{document}
+\pagestyle{empty}
+\MainStatements
+\ForLet{pair}{(i,j)\in J}{x_{i,j}\in X}
+\begin{assumption}{Maps}{maps}
+  \ForLet{grid}{i\in I,\ j\in J_i}{\FormulaRows{f_{i,j}\colon X\to Y,\\g_{i,j}\colon Y\to Z}}
+  \Suppose{property}{Z=Y}
+\end{assumption}
+\ProofForLet[\EntryRef{pair}, \EntryRef{grid}]{k\in K}{u_k\in U}
+\noindent\begin{minipage}{19em}
+\ForLet{wide}{(i,j,k)\in I\times J\times K}{
+  \FormulaRows{v_{i,j,k}\colon X\times Y\to Z,\\w_{i,j,k}\colon X\to Y}}
+\ProofForLet{(i,j,k)\in I\times J\times K}{u_{i,j,k}\colon X\times Y\times W\to Z}
+\end{minipage}
+\end{document}
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            path, aux = self.compile_fixture(folder, source)
+            self.assertIn(r"\newlabel{tn:grid}{{A2(a)}{1}{Maps}", aux)
+            targets = dict(re.findall(
+                r"\\newlabel\{tn:([^{}]+)\}\{\{[^{}]*\}\{1\}\{[^{}]*\}\{([^{}]+)\}", aux))
+            with pdfplumber.open(path) as pdf:
+                self.assertEqual(len(pdf.pages), 1)
+                page = pdf.pages[0]
+                destinations = [a["data"]["A"]["D"] for a in page.annots]
+                self.assertEqual([d.decode() if isinstance(d, bytes) else d for d in destinations],
+                                 [targets["pair"], targets["grid"]])
+                rows = self.baselines(page.chars)
+
+        self.assertEqual(sum(text.count(".") for text, _ in rows), 6)
+        lines = dict(rows)
+        self.assertIn("A1For(i,j)∈J,letx∈X.", lines)
+        self.assertIn("A2(b)SupposeZ=Y.", lines)
+        self.assertIn("Fork∈K,letu∈U.A1,A2(a)", lines)
+        # The comma is the break point. A wrapped "let" starts under
+        # the first index, and subsequent objects share a common column.
+        for first, symbol, continuation in [
+            ("A2(a)Fori∈I,j∈J,letf:X→Y,", "f", "g:Y→Z."),
+            ("A3For(i,j,k)∈I×J×K,", "(", "letv:X×Y→Z,"),
+            ("letv:X×Y→Z,", "v", "w:X→Y."),
+            ("For(i,j,k)∈I×J×K,", "(", "letu:X×Y×W→Z."),
+        ]:
+            with self.subTest(first=first):
+                x = lines[first][first.index(symbol)]["x0"]
+                self.assertAlmostEqual(x, lines[continuation][0]["x0"], delta=0.6)
 
     def test_named_premises_in_both_statement_sections(self):
         source = Path(__file__).with_name("theory_note_template.tex").read_text(encoding="utf-8")

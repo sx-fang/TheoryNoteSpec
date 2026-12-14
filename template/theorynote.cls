@@ -214,16 +214,26 @@
   \TNnumber{A}{#2}{#1}\setcounter{parententry}{\value{logicentry}}\setcounter{condition}{0}%
   \TNentry{\thelogicentry}\textbf{Assumption (#1)}\par\nobreak
 }{\end{tcolorbox}}
-\newcommand{\Let}[2]{\TNpremiseentry{#1}{Let}{#2}}
-\newcommand{\Suppose}[2]{\TNpremiseentry{#1}{Suppose}{#2}}
-\newcommand{\TNpremiseentry}[3]{%
+\newcommand{\TNpremiselabel}[1]{%
   \ifx\TNgroup\@empty
     \TNnumber{A}{#1}{}\TNentry{\thelogicentry}%
   \else
     \ifdefstring{\TNgroup}{#1}{\TNentry{}}{%
       \refstepcounter{condition}\TNlabel{#1}{\TNname}\TNwiden{\thecondition}\TNentry{\thecondition}}%
-  \fi
-  \TNword{#2}{#3}}
+  \fi}
+\newcommand{\Let}[2]{\TNpremiselabel{#1}\TNword{Let}{#2}}
+\newcommand{\Suppose}[2]{\TNpremiselabel{#1}\TNword{Suppose}{#2}}
+% Typeset each half once. Allow a line break after the comma, keeping
+% the two halves on the same page and each keyword with its formula.
+\newcommand{\TNforlet}[3]{%
+  \raggedright\interlinepenalty=10000\relax
+  \settowidth{\TNmeasure}{\textbf{For}\space}%
+  \advance\hangindent by \TNmeasure\hangafter=1\relax
+  \mbox{\textbf{For} \(#2\),}\space
+  \mbox{\textbf{let} \(\TNmath{#3}\)}%
+  \ifstrempty{#1}{}{\hfill\quad #1}\par}
+\newcommand{\ForLet}[3]{%
+  \begingroup\TNpremiselabel{#1}\TNforlet{}{#2}{#3}\endgroup}
 \newcommand{\Define}[2]{%
   \TNnumber{D}{#1}{}\begingroup\TNentry{\thelogicentry}%
   \renewcommand{\TNparttarget}[1]{\phantomsection
@@ -298,6 +308,8 @@
 \newcommand{\ProofLine}[3][]{%
   \ifhmode\else\noindent\fi\textbf{#2}\nobreakspace\(\TNmath{#3}\)%
   \ifstrempty{#1}{}{\hfill\quad #1}\par}
+\newcommand{\ProofForLet}[3][]{%
+  \ifhmode\else\noindent\fi\begingroup\TNforlet{#1}{#2}{#3}\endgroup}
 \newcommand{\ProofDisplay}[2][]{%
   \ifhmode\else\noindent\fi\textbf{Then}%
   \ifstrempty{#1}{}{\hfill\quad #1}\nobreak\[\TNdisplay{#2}\]\par}

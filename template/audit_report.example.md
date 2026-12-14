@@ -6,7 +6,7 @@
 
 **Coverage** All four clauses in the [manifest](theory_note_template.json). The [PDF](theory_note_template.pdf) has main statements on pages 1–2, a supplementary result on page 2 and proofs on page 3. The printed premise counts are 3, 5, 5 and 2. Expanding the groups gives 6, 9, 8 and 2. Each count includes the data declarations.
 
-The declarations of $q$, $p$ and $(k,N,\varepsilon)$ retain their original domains. Their respective conditions are A2(c), A4(b) and A8(b). A6 gives one sequence in $X^{\mathbb N_0}$. The index $i$ is local to the family notation. D7 binds its own index. Reading the formulas without line breaks, D5(b) binds $t$ across both recursive clauses and $n$ only in the second. In Step 3 the bracket ends the bound on $n$ before the limit binds its own index.
+The declarations of $q$, $p$ and $(k,N,\varepsilon)$ retain their original domains. Their respective conditions are A2(c), A4(b) and A8(b). In A6, `For …, let` gives one sequence $x\in X^{\mathbb N_0}$. The index $i$ is local to A6. D7 binds its own index $i$. Reading the formulas without line breaks, D5(b) binds $t$ across both recursive clauses and $n$ only in the second. In Step 3 the bracket ends the bound on $n$ before the limit binds its own index.
 
 **Lean** No Lean build or machine verification. The arguments below are paper checks.
 
