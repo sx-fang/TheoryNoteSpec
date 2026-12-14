@@ -4,7 +4,7 @@ A reader who stops at the end of **Main statements** must be able to apply each 
 
 Use this specification to extract results from an existing paper or to develop a note from a problem and its assumptions. Write in English using the [document class](template/theorynote.cls) and the [example](template/theory_note_template.tex). Start with the [quick start](README.md#quick-start).
 
-Deliver the full note by default. Review the statements separately within that note. Produce a separate statements-only edition only on request. Preserve earlier drafts and their review records with the version of the specification they used. Record the source version before migrating a note.
+Deliver the full note and a separate `audit_report.md` by default. Review the statements within the full note. Produce a separate statements-only edition only on request. Preserve earlier drafts and their review records with the version of the specification they used. Record the source version before migrating a note.
 
 ## Structure
 
@@ -29,7 +29,7 @@ $$
 
 The first implication rules out stronger hypotheses. The second needs a proof. For the third, exhibit the substitution or argument that recovers the original claim without citing it. If claiming equivalence, prove the reverse implications too. Check each clause under the hypotheses it actually needs. Never borrow another clause's extra assumptions.
 
-If the original claim fails, record the claim, the first gap or a counterexample, the assumptions needed for a repair and the corrected claim. Flag any loss of scope.
+If a check fails, follow [Error and gap handling](#error-and-gap-handling) before replacing the original statement.
 
 ### Review for concision
 
@@ -44,6 +44,27 @@ Compare formulations in the same application. Minimize what the reader must iden
 | Order | Introduce shared data just before the first result that needs them. Defer later material. Keep proof-specific generalizations and choices in the proof. Recheck all affected clauses. |
 
 Record where each original result went and why the change preserves it. Fewer pages, labels or references alone do not establish a simplification.
+
+## Error and gap handling
+
+**A gap in a proof leaves the claim undecided by that proof.** Compare the disputed step with the original version, including surrounding definitions, earlier results and cited hypotheses. Separate what the source states, what the reconstruction changed and what the reviewer supplies. If the source cannot be checked, record that limitation.
+
+For a clause $H\Longrightarrow C$, locate the first unsupported inference $P\Longrightarrow Q$ in each affected argument. Include every premise in scope at that step in $P$. Record the exact formulas and locations in [the audit report](template/README.md#mathematical-audit). Keep diagnostic prose out of the note.
+
+| Finding | Required action |
+|---|---|
+| Reconstruction error | Identify the changed symbol, quantifier, premise or inference. Restore the source meaning and rerun the checks before attributing a fault to the paper. |
+| Repaired proof gap | Supply the missing derivation under the original hypotheses. Mark the added argument in the report and verify that the clause retains its full scope. |
+| Open proof gap | State exactly what remains to be proved and which attempts failed. Leave the clause open. Failure to find a proof gives no counterexample. |
+| Invalid inference | Exhibit a case satisfying $P\land\neg Q$ or another rigorous disproof of the step. Seek an independent proof of $H\Longrightarrow C$. |
+| False claim | Disprove the original implication, for example by checking every hypothesis and showing $H\land\neg C$ in one admissible case. Record the original as refuted even if a corrected result is true. |
+| Ill-defined expression | Identify the failing use and the missing condition. Prove it for those arguments before use or report the obstruction. An undefined expression alone does not establish $\neg C$. |
+
+**Repair the proof first.** Preserve the original hypotheses, quantifiers, domain, constants and conclusion. If a repair changes any of them, give the original and proposed statements side by side, identify the loss of scope and prove the replacement separately or label it unproved. Never pass off a corrected result as the original or silently drop a failed clause.
+
+**Trace the consequences.** Follow uses through definitions, intermediate steps and cited clauses, including indirect uses. Mark dependent arguments blocked until rechecked or proved independently. Retain the finding and the evidence for reopening or clearing each dependency. Continue checking independent clauses.
+
+**Report unfinished work.** Never write `Then` for an unsupported inference to satisfy the template. If a faithful full note is impossible, deliver the report and identify the verified portion as partial. List every omitted clause and its status even if the note cannot compile. An open, blocked or refuted claim precludes accepting the original extraction.
 
 ## Writing rules
 
@@ -183,7 +204,7 @@ The choice of \(y\) may depend on \(x\).
 
 ### Final review
 
-Review each main result backwards without the proof. Then trace the hypotheses independently through its proof. Keep the review record outside the note. Supply evidence, list unresolved issues and identify the first unproved assertion. A substantive gap prevents acceptance.
+Review each main result backwards without the proof. Then trace the hypotheses independently through its proof. In `audit_report.md` cover every main and supplementary clause, including those with no findings. Give evidence, list unresolved issues and identify the first unproved assertion. Use the [report format](template/README.md#mathematical-audit) and run `check_note.py` with `--audit` for the final review. A structural pass cannot resolve a mathematical gap.
 
 | Check | Evidence to record |
 |---|---|

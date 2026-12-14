@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from audit_report import check_audit
 from check_proof_language import INDICES, MATH, approved_terms, result_catalogue, table
 from check_reading_guide import check_guide, template
 
@@ -559,6 +560,7 @@ if __name__ == "__main__":
     parser.add_argument("tex", type=Path)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--aux", type=Path)
+    parser.add_argument("--audit", type=Path, help="check the separate Markdown audit for final review")
     parser.add_argument("--export", type=Path, help="new, self-contained TeX file with the MIT notice")
     args = parser.parse_args()
     try:
@@ -569,6 +571,10 @@ if __name__ == "__main__":
         require((args.tex.parent/"theorynote.cls").read_bytes() == cls, "class differs from this release")
         require(isinstance(manifest, dict), "expected an independent manifest")
         report = audit_note(tex, manifest, aux=aux)
+        review = "No audit report checked."
+        if args.audit:
+            count = check_audit(args.audit.read_text(encoding="utf-8-sig"), report.deps)
+            review = f"Audit structure checked. Findings reported as resolved: {count}."
         if args.export:
             exported = standalone(tex, cls.decode("utf-8"))
             with args.export.open("x", encoding="utf-8", newline="\n") as stream:
@@ -576,6 +582,6 @@ if __name__ == "__main__":
         print(f"PASS {len(report.scope)} results, {len(report.clauses)} clauses, "
               f"{sum(len(v['references']) for v in report.clauses.values())} printed and "
               f"{sum(len(v['premises']) for v in report.clauses.values())} expanded premises. "
-              "Static checks only. Verify mathematical scope and rendered links separately.")
+              f"{review} Static checks only. Verify mathematical scope and rendered links separately.")
     except (ValueError, OSError) as exc:
         parser.error(str(exc))

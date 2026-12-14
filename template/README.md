@@ -60,6 +60,38 @@ For Theorem 1, Theorem 2(a), Theorem 2(b) and Lemma 3, the printed counts are 3,
 
 The [checker](../check_note.py) recognizes the example's commands, simple quantifiers, common indexed operators and registered terms. It checks syntax, symbol names, recorded dependencies, proof clauses and circular references. Review local scope, substitutions, well-definedness and mathematical validity separately. Add positive and negative tests before extending the grammar. Record the scope of any formal verification as part of the [final review](../theory_note_spec.md#final-review). The example has no Lean verification.
 
+## Mathematical audit
+
+Use the [worked report](audit_report.example.md) as a model. Deliver `audit_report.md` separately from the note, including when the review is incomplete. Replace all example evidence. Follow [Error and gap handling](../theory_note_spec.md#error-and-gap-handling).
+
+1. Under `## Scope` identify the source and version, coverage and exclusions, and the exact Lean status. Use the three bold labels in the example.
+2. Under `## Clauses` use `### key [checked]` in manifest order. Include the printed location, premises and mathematical evidence. Use `[open]` for missing arguments, `[blocked]` for unverified dependencies and `[refuted]` for disproved claims. Account for any source clause missing from the note under Findings.
+3. Under `## Findings` write `None.` only if no issue arose. Otherwise keep one numbered entry per issue, including repaired ones. Use the seven bold labels below. For `Affected` list comma-separated manifest keys for all direct and indirect uses. Write `none` only for a source issue with no corresponding clause or dependent in the note.
+
+Use `proof gap` with `[open]` or `[resolved]`. Use `false claim` only with `[refuted]`. For `reconstruction error`, `invalid inference` and `ill-defined expression`, use `[open]` or `[resolved]`. Resolve a finding only after preserving the original claim and rechecking every affected use. If a corrected claim changes scope, keep the original finding and review the new claim separately.
+
+The following **hypothetical** draft contains an invalid estimate. The counterexample defeats that step. The replacement proof still establishes the original limit.
+
+```md
+### F1 [resolved]
+
+**Kind** invalid inference
+
+**Location** Hypothetical draft, Theorem 2(b), Step 3.
+
+**Claim** For $0\le q<1$, prove $q^n\to0$.
+
+**Evidence** The draft asserts $q^n\le q/n$ for every positive integer $n$. At $q=3/4$ and $n=2$, $9/16>3/8$.
+
+**Action** The reviewer replaces the estimate. Set $c_n=q^n(1+n(1-q))$. Then $c_0=1$ and $c_n-c_{n+1}=(n+1)q^n(1-q)^2\ge0$. Hence $0\le q^n\le 1/(1+n(1-q))\to0$.
+
+**Affected** iteration:b
+
+**Recheck** Step 4 needs only the limit. Its tail estimate follows with the original hypotheses. No other clause cites (b).
+```
+
+For final review pass `--audit audit_report.md`. The checker validates coverage, reported status and transitive uses through explicit result citations. Trace definitions, implicit uses and source-only dependencies by hand. A gap in `iteration:a` also affects `iteration:b` because (b) invokes (a). Omitting `--audit` runs the earlier source checks only.
+
 ## Build and check
 
 Use Python 3.10 or newer and pdfLaTeX with the packages listed in [theorynote.cls](theorynote.cls). Run the commands from the repository root. Keep the example and the local class together during compilation.
@@ -77,7 +109,7 @@ cp template/theorynote.cls template/theory_note_template.tex "$build/"
     pdflatex -no-shell-escape -interaction=nonstopmode -halt-on-error theory_note_template.tex
   done
 )
-python3 -B check_note.py template/theory_note_template.tex template/theory_note_template.json --aux "$build/theory_note_template.aux"
+python3 -B check_note.py template/theory_note_template.tex template/theory_note_template.json --audit template/audit_report.example.md --aux "$build/theory_note_template.aux"
 echo "$build/theory_note_template.pdf"
 ```
 
@@ -113,7 +145,7 @@ try {
 } finally {
     Pop-Location
 }
-python -B check_note.py "$src\$base.tex" "$src\$base.json" --aux "$build\$base.aux"
+python -B check_note.py "$src\$base.tex" "$src\$base.json" --audit "$src\audit_report.example.md" --aux "$build\$base.aux"
 if ($LASTEXITCODE) { throw 'Static checks failed' }
 Write-Output "$build\$base.pdf"
 ```

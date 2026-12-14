@@ -10,7 +10,7 @@ Model-generated proofs often say “under suitable conditions” without listing
 
 ## Prompt for an agent
 
-> Follow `theory_note_spec.md` and the LaTeX template in `template/` to extract this paper's statements and proofs, preserving their scope and flagging any gaps.
+> Follow `theory_note_spec.md` and `template/` to extract this paper's statements and proofs without changing their scope, and record errors, gaps and repairs in `audit_report.md`.
 
 ## What a reader should be able to check
 
@@ -23,7 +23,7 @@ On page 3 the proof of (b) derives the required bound on each tail interval befo
 The checks use Python 3.10 or later and its standard library. Run these commands from the repository root. No textbook files, network connection or TeX installation are required for these checks.
 
 ```sh
-python -B check_note.py template/theory_note_template.tex template/theory_note_template.json
+python -B check_note.py template/theory_note_template.tex template/theory_note_template.json --audit template/audit_report.example.md
 python -B -m unittest -v
 ```
 
@@ -31,8 +31,8 @@ To write a note, copy [the class](template/theorynote.cls), [the example source]
 
 1. Replace the example with your own [statements, supplementary results and proofs](theory_note_spec.md#structure). Preserve the [fixed reading guide](theory_note_spec.md#fixed-reading-guide) verbatim.
 2. Trace the dependencies of each clause from the mathematics and the proof. Record them independently in the JSON manifest. Copying the printed premise list defeats the comparison.
-3. Run the first command above with your own paths. Then [compile with pdfLaTeX](template/README.md#build-and-check) and pass the resulting `.aux` file to `check_note.py`. The template guide also explains how to export a single LaTeX source file.
-4. Complete the [mathematical and visual review](theory_note_spec.md#final-review). A passing check covers structure, vocabulary and recorded dependencies. It cannot establish that a proof is correct. The example has a paper proof and has not been verified in Lean.
+3. Write a separate `audit_report.md` using the [worked report](template/audit_report.example.md). Follow [Error and gap handling](theory_note_spec.md#error-and-gap-handling) and [record each finding](template/README.md#mathematical-audit). A counterexample to a proof step may leave the theorem intact.
+4. Run the first command above with your own paths. Then [compile with pdfLaTeX](template/README.md#build-and-check) and pass the resulting `.aux` file to `check_note.py`. Complete the [mathematical and visual review](theory_note_spec.md#final-review). The checker verifies structure, vocabulary and recorded dependencies. It cannot establish that a proof is correct. The example has a paper proof and has not been verified in Lean.
 
 ## Working without a textbook
 
@@ -49,7 +49,7 @@ When a source uses different hypotheses, state the conditions explicitly and pro
 
 ## Preview scope
 
-This preview includes no textbook files, scans or private review records. Public links lead to the respective authors' or institutions' sites. Check for private data in notes, PDF metadata, attachments and commit identities before sharing.
+The English specification at the repository root is the only maintained edition. The preview contains a worked audit of the example. Keep completed reports, textbooks and local archives private. Check for private data in notes, PDF metadata, attachments and commit identities before sharing.
 
 ## Licensing
 
@@ -58,7 +58,7 @@ Copyright © 2026 sx-fang. The license depends on which part of TheoryNoteSpec y
 | License | Project files |
 |---|---|
 | [MIT](LICENSE) | Python tools and tests, the LaTeX class and template source, the JSON manifest, `.gitignore` and `.gitattributes` |
-| [CC BY 4.0](LICENSE-CC-BY-4.0) | The specification, READMEs, reference guide, example PDF and original content and arrangement of the TSV tables |
+| [CC BY 4.0](LICENSE-CC-BY-4.0) | The specification, READMEs, reference guide, worked audit, example PDF and original content and arrangement of the TSV tables |
 
 When sharing the documentation or a translation, credit [TheoryNoteSpec by sx-fang](https://github.com/sx-fang/TheoryNoteSpec), link to [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and indicate any changes. Keep the MIT notice with copies or substantial portions of the software or template source.
 
