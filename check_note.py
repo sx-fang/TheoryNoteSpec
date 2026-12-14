@@ -25,7 +25,7 @@ ENTRY_ROLES = PREMISE_ROLES | {"Define"}
 ARGS = {
     "section": 1, "subsection": 1, "subsubsection": 1, "Source": 7, "Book": 2,
     "Let": 2, "Suppose": 2, "Define": 2, "Premises": 1, "Conclusion": 1, "Then": 1,
-    "ResultPart": 1, "SupplementaryResults": 0, "Proofs": 0, "MainProofs": 0,
+    "ResultPart": 1, "SharedPremises": 1, "SupplementaryResults": 0, "Proofs": 0, "MainProofs": 0,
     "SupplementaryProofs": 0, "ProofPart": 1, "Step": 0, "ProofLine": 2,
     "ForLet": 3, "ProofForLet": 2, "ProofDisplay": 1, "ProofAligned": 1, "FormulaPart": 2,
 }
@@ -435,6 +435,8 @@ class Audit:
         self.entries, self.groups, self.symbols, self.labels = {}, {}, {}, {}
         self.conditions, self.order, self.scope = {}, {}, {}
         self.clauses, self.proofs, self.equations = {}, {}, {}
+        self.shared = {}
+        self.printed_count = self.star_count = 0
         self.deps, self.uses = {}, {}
         self.number = 0
         self.stage = "front"
@@ -514,6 +516,8 @@ class Audit:
         return " "
 
     def formula(self, expr, where, role, active=None, *, aligned=False, indices=None):
+        require(not re.search(r"\(\s*(?:\*|\\ast)\s*\)", strip_layout(expr)),
+                f"{where}: use * in a premise list, never a hand-written (*)")
         local, external = set(), set()
         if indices is not None:
             local, external = family_indices(indices, where)
@@ -618,6 +622,7 @@ class Audit:
                 "an assumption must start and end with a premise")
         require(members == [k] if len(members)==1 else k not in members, "check singleton key")
         self.groups[k] = {"key": k, "members": members}
+        self.order[k] = self.order[members[0]]
         if members != items:
             self.groups[k]["entries"] = items
         self.group = None
@@ -625,22 +630,58 @@ class Audit:
     def clause(self):
         return self.result + (":" + self.part if self.part else "")
 
-    def premises(self, names):
-        clause = self.clause()
-        require(self.pending is None and clause not in self.clauses, f"{clause}: second If needs a new part")
-        refs = [key(n.strip()) for n in names.split(",")]
-        expanded, positions = [], []
+    def expand_references(self, refs):
+        """Check one printed list before merging it with any other list."""
+        expanded = []
         for k in refs:
             if k in self.groups:
                 members = self.groups[k]["members"]
             else:
-                require(self.entries.get(k) in PREMISE_ROLES, f"{clause}: not a prior A: {k}")
+                require(self.entries.get(k) in PREMISE_ROLES, f"{self.clause()}: not a prior A: {k}")
                 members = [k]
             expanded.extend(members)
-            positions.append(self.order[members[0]])
-        require(positions == sorted(positions) and len(set(expanded)) == len(expanded),
-                f"{clause}: duplicate or unordered premises")
+        require(expanded == sorted(set(expanded), key=self.order.__getitem__),
+                f"{self.clause()}: duplicate or unordered premises")
+        return expanded
+
+    def shared_premises(self, names):
+        result = self.result
+        require(result not in self.shared and not self.part and self.pending is None
+                and result not in self.clauses, f"{result}: put one shared list before the first part")
+        refs = [key(n.strip()) for n in names.split(",")]
+        self.expand_references(refs)
+        self.shared[result] = refs
+        self.printed_count += len(refs)
+
+    def premises(self, names):
+        clause = self.clause()
+        require(self.pending is None and clause not in self.clauses, f"{clause}: second If needs a new part")
+        tokens = [n.strip() for n in names.split(",")]
+        shared = self.shared.get(self.result)
+        if shared:
+            require(self.part and tokens[0] == "*", f"{clause}: start each part's premises with *")
+            tokens = tokens[1:]
+            self.star_count += 1
+        refs = [key(n) for n in tokens]
+        expanded = self.expand_references(refs)
+        self.printed_count += len(refs)
+        if shared:
+            # A shared member may precede or follow a local member in the
+            # original declaration order. The manifest always keeps that order.
+            members = self.expand_references(shared)
+            require(set(members).isdisjoint(expanded), f"{clause}: repeated shared premise")
+            refs = sorted(shared + refs, key=self.order.__getitem__)
+            expanded = sorted(members + expanded, key=self.order.__getitem__)
         self.pending = refs, expanded
+
+    def check_shared(self):
+        """Every member common to the full clauses must be in the shared list."""
+        parts = [set(c["premises"]) for k, c in self.clauses.items()
+                 if k.startswith(self.result + ":")]
+        require(len(parts) >= 2, f"{self.result}: shared premises need at least two parts")
+        shared = set(self.expand_references(self.shared[self.result]))
+        require(shared == set.intersection(*parts),
+                f"{self.result}: the shared list must be the exact intersection of the parts")
 
     def conclusion(self, c):
         name = self.clause()
@@ -676,13 +717,19 @@ class Audit:
                 expected = chr(ord(self.part)+1) if self.part else "a"
                 require(args[0] == expected, "invalid result part order")
                 self.part = expected
+            elif n == "SharedPremises":
+                self.shared_premises(args[0])
             elif n == "Premises":
                 self.premises(args[0])
             elif n in {"Conclusion", "Then"}:
+                require(n != "Then" or self.result not in self.shared,
+                        f"{self.clause()}: use a conditional clause with * for shared premises")
                 self.conclusion(c)
             else:
                 require(n == "end:"+self.scope[self.result][0] and self.pending is None
                         and self.clause() in self.clauses, "incomplete or nested result")
+                if self.result in self.shared:
+                    self.check_shared()
                 self.result = self.part = None
         elif n in TITLES:
             title(args[0])
@@ -771,6 +818,12 @@ class Audit:
                          indices=args[0] if n == "ProofForLet" else None)
 
     def check_aux(self, aux):
+        shared = re.findall(r"\\newlabel\{shared:([^{}]+)\}", aux)
+        anchors = re.findall(r"\\newlabel\{shared:([^{}]+)\}\{\{\(\*\)\}\{[^{}]+\}"
+                             r"\{Premises\}\{([^{}]+)\}", aux)
+        require(shared == list(self.shared) == [k for k, _ in anchors]
+                and len({dest for _, dest in anchors}) == len(shared),
+                "stale, missing, malformed or duplicate shared premise anchors")
         records = re.findall(r"\\newlabel\{tn:([^{}]+)\}\{\{([^{}]*)\}\{[^{}]*\}\{([^{}]*)\}", aux)
         require(len(records) == len(self.labels) and
                 {tag:(num, label) for tag,num,label in records} == self.labels,
@@ -869,7 +922,7 @@ if __name__ == "__main__":
             with args.export.open("x", encoding="utf-8", newline="\n") as stream:
                 stream.write(exported)
         print(f"PASS {len(report.scope)} results, {len(report.clauses)} clauses, "
-              f"{sum(len(v['references']) for v in report.clauses.values())} printed and "
+              f"{report.printed_count} printed A references, {report.star_count} (*) links, "
               f"{sum(len(v['premises']) for v in report.clauses.values())} expanded premises. "
               f"{review} Static checks only. Verify mathematical scope and rendered links separately.")
     except (ValueError, OSError) as exc:

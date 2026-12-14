@@ -16,6 +16,7 @@
     \makebox[1.3em][l]{\textbf{A}}\textbf{For \ldots, let} & For \((i,j)\in J\), let \(x_{i,j}\in X_{i,j}\). The family is given. The indices \(i,j\) are local.\\
     \makebox[1.3em][l]{\textbf{A}}\textbf{Suppose} & This entry imposes a condition on objects already in scope.\\
     \makebox[1.3em][l]{\textbf{D}}\textbf{Define} & This entry defines notation. Its conditions must hold at every use.\\
+    \((\ast)\) \textbf{Premises} & After \textbf{If}, \((\ast)\) stands for this result's shared list. Extra premises apply only to that part.\\
     \textbf{Then} & The conclusion follows from the assumptions in scope.\\[3pt]
     \(u := v,\quad u = v\) & The first expression defines \(u\) in terms of \(v\). The second asserts equality.\\
     \(f \colon X \to Y\) & The colon introduces the domain \(X\) and codomain \(Y\) of the map \(f\).\\
@@ -26,12 +27,11 @@
 \end{tabular}\par
 \endgroup
 \medskip
-\noindent Read quantifiers from left to right. In \(\forall x \in X \colon \exists y \in Y \colon R(x, y)\),
-each \(x\) has at least one \(y\) with \(R(x, y)\). The choice of \(y\) may depend on \(x\).
+\noindent Read quantifiers from left to right. The choice of \(y\) in \(\forall x \in X \colon \exists y \in Y \colon R(x, y)\) may depend on \(x\).
 \par\noindent A quantifier extends from its colon to the end of the innermost entry, part, logical group or set predicate.
 Commas, connectives and layout do not end its scope.
 In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
-\par\noindent A shared prefix binds all parts to the same variables and witnesses. Each part's own binders stay local.
+\par\noindent A shared quantifier prefix binds all parts to the same variables and witnesses. Each part's binders stay local.
 \par
 
 \medskip
@@ -82,12 +82,13 @@ In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
 \Suppose{vanishing}{\lim_{i \to \infty}\delta_{i} = 0}
 
 \begin{theorem}{Finite intervals and convergence}{iteration}
+  \SharedPremises{space,map,fixed,path}
   \ResultPart{a}
-  \Premises{space,map,fixed,path,window}
+  \Premises{*,window}
   \Conclusion[finite]{d(x_{k + N}, p) \le q^{N} d(x_{k}, p)
     + \frac{1 - q^{N}}{1 - q}\,\varepsilon}
   \ResultPart{b}
-  \Premises{space,map,fixed,path,vanishing}
+  \Premises{*,vanishing}
   \Conclusion[limit]{\lim_{i \to \infty} d(x_{i}, p) = 0}
 \end{theorem}
 

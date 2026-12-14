@@ -50,7 +50,7 @@ SOURCE = r"""\documentclass{theorynote}
 
 
 class Layout(unittest.TestCase):
-    def compile_fixture(self, folder, source):
+    def compile_fixture(self, folder, source, *, reject=None):
         build = Path(folder)
         shutil.copyfile(Path(__file__).with_name("theorynote.cls"), build / "theorynote.cls")
         (build / "rows.tex").write_text(source, encoding="utf-8")
@@ -58,6 +58,10 @@ class Layout(unittest.TestCase):
             run = subprocess.run(
                 ["pdflatex", "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode",
                  "rows.tex"], cwd=build, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if reject is not None:
+                self.assertNotEqual(run.returncode, 0)
+                self.assertIn(b"Class theorynote Error: " + reject, run.stdout)
+                return
             self.assertEqual(run.returncode, 0, run.stdout[-1200:])
         log = (build / "rows.log").read_text(encoding="utf-8", errors="replace")
         self.assertIsNone(re.search(r"Warning:|Overfull|Underfull|Missing character", log))
@@ -205,7 +209,9 @@ class Layout(unittest.TestCase):
             with pdfplumber.open(path) as pdf:
                 text = " ".join(" ".join(p.extract_text().split()) for p in pdf.pages)
                 self.assertIn("Let (X,d) be a metric space.", text)
-                self.assertIn(f"If A1 (Metric data), A2 ({title}), A4 (Fixed point), A6, A9, then", text)
+                self.assertIn(f"(∗) Premises A1 (Metric data), A2 ({title}), A4 (Fixed point), A6.", text)
+                self.assertIn("(a) If (∗), A8 (Local error bounds), then", text)
+                self.assertIn("(b) If (∗), A9, then", text)
                 self.assertIn(f"If A1 (Metric data), A2(a) ({title}), then", text)
                 self.assertIn("Lemma 3. Then A1, A2(a), D3", text)
 
@@ -227,6 +233,88 @@ class Layout(unittest.TestCase):
                     if not found or target != found[-1]:
                         found.append(target)
                 self.assertEqual(found, expected)
+
+    def test_local_premise_links(self):
+        # The first result continues on another page. A second result and a
+        # supplementary lemma each reuse the same glyph with their own target.
+        source = r"""\documentclass{theorynote}
+\geometry{paperheight=120mm}
+\begin{document}
+\MainStatements
+\begin{assumption}{Data}{data}
+  \Let{point}{x\in\mathbb{R}}
+  \Suppose{positive}{x>0}
+\end{assumption}
+"""
+        proofs = r"\Proofs\MainProofs"
+        cases = [("first", "abcdefgh"), ("second", "ab"), ("extra", "ab")]
+        for key, letters in cases:
+            kind = "lemma" if key == "extra" else "theorem"
+            if key == "extra":
+                source += r"\SupplementaryResults"
+                proofs += r"\SupplementaryProofs"
+            source += rf"\begin{{{kind}}}{{Powers}}{{{key}}}\SharedPremises{{point}}"
+            proofs += rf"\begin{{noteproof}}{{{key}}}"
+            for n, letter in enumerate(letters):
+                refs = "*" if n == 0 else "*,positive"
+                claim = r"x^2\ge 0" if n == 0 else rf"x^{n}>0"
+                source += rf"\ResultPart{{{letter}}}\Premises{{{refs}}}\Conclusion{{{claim}}}"
+                proofs += rf"\ProofPart{{{letter}}}\ProofLine{{Then}}{{{claim}}}"
+            source += rf"\end{{{kind}}}"
+            proofs += r"\end{noteproof}"
+        source += proofs + r"\end{document}"
+        for brief in (False, True):
+            with self.subTest(brief=brief), tempfile.TemporaryDirectory() as folder:
+                prefix = r"\def\StatementsOnly{1}" if brief else ""
+                path, aux = self.compile_fixture(folder, prefix + source)
+                labels = {key: (int(page), target) for key, page, target in re.findall(
+                    r"\\newlabel\{([^{}]+)\}\{\{\(\*\)\}\{(\d+)\}\{Premises\}\{([^{}]+)\}", aux)}
+                included = cases[:2] if brief else cases
+                self.assertEqual(set(labels), {"shared:" + k for k, _ in included})
+                self.assertEqual(len({target for _, target in labels.values()}), len(included))
+                expected = [labels["shared:" + k][1] for k, letters in included for _ in letters]
+                with pdfplumber.open(path) as pdf:
+                    stars, headings, pages = [], [], []
+                    for page in pdf.pages:
+                        for word in page.extract_words():
+                            if word["text"] == "Premises":
+                                headings.append(page.page_number)
+                            if word["text"] != "(∗),":
+                                continue
+                            x = (word["x0"] + word["x1"]) / 2
+                            y = (word["top"] + word["bottom"]) / 2
+                            link, = [a for a in page.annots if a["x0"] <= x <= a["x1"]
+                                     and a["top"] <= y <= a["bottom"]]
+                            target = link["data"]["A"]["D"]
+                            stars.append(target.decode() if isinstance(target, bytes) else target)
+                            pages.append(page.page_number)
+                    text = " ".join(" ".join(p.extract_text().split()) for p in pdf.pages)
+                    self.assertEqual(text.count("(∗) Premises A1(a) (Data)."), len(included))
+                    self.assertEqual(text.count("(a) If (∗), then"), len(included))
+                    self.assertEqual(text.count("(b) If (∗), A1(b) (Data), then"), len(included))
+                self.assertEqual(stars, expected)
+                self.assertEqual(headings, [labels["shared:" + k][0] for k, _ in included])
+                self.assertGreater(pages[len(cases[0][1]) - 1], headings[0])
+
+    def test_invalid_shared_premises(self):
+        header = r"\SharedPremises{value}"
+        first = r"\ResultPart{a}\Premises{*}\Conclusion{x=x}"
+        second = r"\ResultPart{b}\Premises{*}\Conclusion{x=x}"
+        start = (r"\documentclass{theorynote}\def\StatementsOnly{1}\begin{document}"
+                 r"\MainStatements\Let{value}{x\in\mathbb{R}}\begin{lemma}{Identity}{test}")
+        for body, error in [
+            (first + second, b"Misplaced *"),
+            (r"\SharedPremises{}" + first + second, b"Empty premise"),
+            (header + header + first + second, b"Expected one shared list"),
+            (r"\ResultPart{a}" + header, b"Late shared premises"),
+            (header + first, b"Shared premises need two"),
+            (header + first + second.replace("*", "value"), b"Missing leading *"),
+            (header + first + second.replace("*", "*,*"), b"Misplaced *"),
+            (header + first + r"\ResultPart{b}\Then{x=x}", b"Shared premises require an If"),
+            (header + first + second + r"\end{lemma}\begin{lemma}{Next}{next}" + first, b"Misplaced *"),
+        ]:
+            with self.subTest(body=body), tempfile.TemporaryDirectory() as folder:
+                self.compile_fixture(folder, start + body + r"\end{lemma}\end{document}", reject=error)
 
 
 if __name__ == "__main__":

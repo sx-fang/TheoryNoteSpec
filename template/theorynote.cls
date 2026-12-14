@@ -251,20 +251,57 @@
 \newcommand{\TNrequire}[2]{%
   \ifnum\TNstate=#1\relax\else\ClassError{theorynote}{#2}{Give each part its own complete premises and conclusion.}\fi}
 \newcommand{\TNstate}{-1}
+\newif\ifTNshared
+\newcommand{\TNstar}{\((\ast)\)}
+\ExplSyntaxOn
+% Accept the local reference only as the first item of a factored clause.
+\clist_new:N \l__tn_refs_clist
+\cs_new_protected:Npn \TNprintpremises #1
+  {
+    \regex_match:nnT { (\A|,) \s* (,|\Z) } {#1}
+      { \ClassError{theorynote}{Empty~premise}{Supply~a~nonempty~list.} }
+    \clist_set:Nn \l__tn_refs_clist {#1}
+    \def\TNseparator{}
+    \ifTNshared
+      \clist_pop:NN \l__tn_refs_clist \l_tmpa_tl
+      \tl_if_eq:NnF \l_tmpa_tl {*}
+        { \ClassError{theorynote}{Missing~leading~*}{Start~each~premise~list~with~*.} }
+      \hyperref[shared:\TNkey]{\TNstar}
+      \def\TNseparator{,\space}
+    \fi
+    \clist_map_inline:Nn \l__tn_refs_clist
+      {
+        \tl_if_in:nnT {##1} {*}
+          { \ClassError{theorynote}{Misplaced~*}{Use~one~leading~*~only~with~SharedPremises.} }
+        \TNpremise{##1}
+      }
+  }
+\ExplSyntaxOff
+\newcommand{\SharedPremises}[1]{%
+  \TNrequire{0}{Expected one shared list before the first part}%
+  \ifnum\TNparts>0 \ClassError{theorynote}{Late shared premises}{Put the list before part (a).}\fi
+  \par\nobreak\begingroup\parshape=0\relax\raggedright
+  \microtypesetup{protrusion=false}%
+  \settowidth{\hangindent}{\textbf{(a)}\quad}\hangafter=1\relax
+  \hyphenpenalty=10000\exhyphenpenalty=10000\relax
+  \phantomsection\def\@currentlabel{(*)}\def\@currentlabelname{Premises}\label{shared:\TNkey}%
+  \makebox[\hangindent][l]{\TNstar}\textbf{Premises}\enspace
+  \TNprintpremises{#1}.\par\nobreak\endgroup
+  \TNsharedtrue\def\TNstate{3}}
 \newcommand{\Premises}[1]{%
   \TNrequire{0}{Start a new ResultPart before a second If}%
-  \ifstrempty{#1}{\ClassError{theorynote}{Empty premises}{Use Then for an unconditional result.}}{}%
   \def\TNstate{1}%
   \par\nobreak\begingroup\parshape=0\relax\raggedright
   \microtypesetup{protrusion=false}%
   \settowidth{\hangindent}{\TNpartlead\textbf{If} }\hangafter=1\relax
   \hyphenpenalty=10000\exhyphenpenalty=10000\relax
-  \def\TNseparator{}\TNprintpart\textbf{If} \forcsvlist{\TNpremise}{#1},~\textbf{then}\par\nobreak\endgroup
+  \TNprintpart\textbf{If} \TNprintpremises{#1},~\textbf{then}\par\nobreak\endgroup
   \TNresetpart}
 \newcommand{\Conclusion}[2][]{%
   \TNrequire{1}{A conclusion needs its own premises}\def\TNstate{2}%
   \ifstrempty{#1}{\[\TNdisplay{#2}\]}{\begin{equation}\label{eq:#1}\TNdisplay{#2}\end{equation}}}
 \newcommand{\Then}[1]{\TNrequire{0}{Unexpected unconditional statement}%
+  \ifTNshared\ClassError{theorynote}{Shared premises require an If}{Use Premises with a leading *.}\fi
   \def\TNstate{2}\par\settowidth{\hangindent}{\TNpartlead}\TNprintpart\TNword{Then}{#1}\TNresetpart}
 \newcommand{\EqRef}[1]{\eqref{eq:#1}}
 \newcommand{\ResultRef}[1]{\hyperref[res:#1]{\ref*{res:#1}}}
@@ -273,12 +310,15 @@
   \ifdefined\StatementsOnly{\color{MidnightBlue}#2}\else\hyperref[#1]{#2}\fi}
 \newcommand{\TNresult}[3]{%
   \begin{tcolorbox}[noteframe]%
-  \def\TNkey{#3}\def\TNstate{0}\def\TNparts{0}\refstepcounter{result}%
+  \def\TNkey{#3}\def\TNstate{0}\def\TNparts{0}\TNsharedfalse\refstepcounter{result}%
   \protected@edef\@currentlabel{#1 \arabic{result}}\def\@currentlabelname{#2}\label{res:#3}%
   \global\@namedef{TNtitle@#3}{#2}%
   \expandafter\xdef\csname TNnumber@#3\endcsname{#1 \arabic{result}}%
   \textbf{#1 \arabic{result}}\enspace(\TNforward{pr:#3}{#2})\par\nobreak}
-\newcommand{\TNendresult}{\TNrequire{2}{Incomplete result or part}\end{tcolorbox}}
+\newcommand{\TNendresult}{%
+  \TNrequire{2}{Incomplete result or part}%
+  \ifTNshared\ifnum\TNparts<2 \ClassError{theorynote}{Shared premises need two or more parts}{Use ordinary premises for a single claim.}\fi\fi
+  \end{tcolorbox}}
 \newenvironment{theorem}[2]{\TNresult{Theorem}{#1}{#2}}{\TNendresult}
 \newenvironment{corollary}[2]{\TNresult{Corollary}{#1}{#2}}{\TNendresult}
 \newenvironment{proposition}[2]{\TNresult{Proposition}{#1}{#2}}{\TNendresult}
@@ -287,9 +327,11 @@
 \newcommand{\TNprintpart}{}
 \newcommand{\TNresetpart}{\let\TNpartlead\@empty\let\TNprintpart\@empty}
 \newcommand{\ResultPart}[1]{%
-  \ifnum\TNparts=0 \TNrequire{0}{Do not put a shared If before the first part}%
+  \ifnum\TNparts=0
+    \ifTNshared\TNrequire{3}{Expected the first part after shared premises}%
+    \else\TNrequire{0}{Do not put a shared If before the first part}\fi
   \else\TNrequire{2}{Previous part is incomplete}\fi
-  \def\TNparts{1}\def\TNstate{0}%
+  \edef\TNparts{\number\numexpr\TNparts+1\relax}\def\TNstate{0}%
   \par\smallskip\phantomsection\label{stmt:\TNkey:#1}%
   \def\TNpartlead{\textbf{(#1)}\quad}%
   \def\TNprintpart{\TNforward{proofpart:\TNkey:#1}{\textbf{(#1)}}\quad}\ignorespaces}

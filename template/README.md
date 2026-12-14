@@ -54,22 +54,25 @@ The checker accepts direct indices in subscripts, superscripts and argument list
 
 ## One implication per clause
 
-In [Theorem 2](theory_note_template.tex), clause (a) uses A8, including both the interval data and the bound. Clause (b) uses A9. The class assigns the numbers. Cover either clause and the other still states a complete implication.
+In [Theorem 2](theory_note_template.tex), both clauses need A1, A2, A4 and A6. Part (a) adds A8, including both the interval data and the bound. Part (b) adds A9. Each `(*)` links to the unnumbered **Premises** line in this theorem.
 
 ```tex
 \begin{theorem}{Finite intervals and convergence}{iteration}
+  \SharedPremises{space,map,fixed,path}
   \ResultPart{a}
-  \Premises{space,map,fixed,path,window}
+  \Premises{*,window}
   \Conclusion[finite]{d(x_{k + N}, p) \le q^{N} d(x_{k}, p)
     + \frac{1 - q^{N}}{1 - q}\,\varepsilon}
   \ResultPart{b}
-  \Premises{space,map,fixed,path,vanishing}
+  \Premises{*,vanishing}
   \Conclusion[limit]{\lim_{i \to \infty} d(x_{i}, p) = 0}
 \end{theorem}
 ```
 
-- `\Premises` and `\Conclusion` form one `If …, then …` statement. The equation key in brackets is optional. Omit `\ResultPart` for a single claim. For several clauses, start at `a` and proceed in order. Repeat every shared premise.
-- In both statement sections, `\Premises` automatically prints each available assumption title. In supplementary Lemma 3, `\Premises{space,self}` gives **A1 (Metric data), A2(a) (Contractive map)**. The second link selects only A2(a). The title adds no other members. Untitled entries such as A6 and A9 use numbers alone. Proofs use `\EntryRef` for number-only links.
+- `\Premises` and `\Conclusion` form one `If …, then …` statement. The equation key in brackets is optional. Omit `\ResultPart` for a single claim. For several clauses, start at `a` and proceed in order. Full lists remain valid in each part.
+- In either statement section, use `\SharedPremises{keys}` once before the first of two or more parts when this saves the reader work. Expand each part's A groups first and take the exact intersection. For example, if only A2(a) is shared, put `self` in the heading and cite `factor,rate` only in parts that also need A2(b,c). Keep both lists in declaration order.
+- With a heading, start every list with `*`. Use `\Premises{*,extra}` for additional premises and `\Premises{*}` for **If** $(\ast)$, **then**. Each star points to this result's heading, including across pages. It cannot be cited in proofs or in another result. Without a heading, omit the star and list the full premises of each clause.
+- Both commands print each available assumption title. In supplementary Lemma 3, `\Premises{space,self}` gives **A1 (Metric data), A2(a) (Contractive map)**. The second link selects only A2(a). The title adds no other members. Untitled entries such as A6 and A9 use numbers alone. Proofs use `\EntryRef` for number-only links.
 - Use `\Then{formula}` alone in a result box only for a claim with no external premises. Both premise lists must be empty and the manifest must include `"unconditional": true`. In a proof, `Then` marks an inference whose justification must be clear.
 - For (b), take $\eta>0$. By A9, choose $j$ such that $\delta_i\le (1-q)\eta/2$ for all $i\ge j$. For each $n\in\mathbb N_0$, the triple $(k,N,\varepsilon)=(j,n,(1-q)\eta/2)$ meets A8(a) and the bound gives A8(b). Now invoke (a).
 
@@ -83,6 +86,7 @@ In [Theorem 2](theory_note_template.tex), clause (a) uses A8, including both the
 | Indexed data | Use `\ForLet{key}{indices}{declaration}` for one A entry or group member and `\ProofForLet[references]{indices}{declaration}` in a proof. |
 | Assumptions | Use `\begin{assumption}{short title}{group-key}` and `\end{assumption}`. In a singleton group, reuse the group key for `\Let`, `\ForLet` or `\Suppose`. Otherwise give each member a separate key. A `\Define` may appear between members, as in A2(a), D3, A2(b). |
 | Results | The environments `theorem`, `corollary`, `proposition`, `lemma` and `counterexample` take `{short title}{result-key}`. Citing a whole group includes every A member. Cite individual keys for a subset. |
+| Premises | An optional `\SharedPremises{keys}` supplies the local `(*) Premises` line. Each conditional part uses `\Premises{keys}` followed by `\Conclusion[equation-key]{formula}`. Include `*` first exactly when the heading is present. |
 | Proofs | Use `\begin{noteproof}{result-key}` and `\end{noteproof}`. Match each statement clause with `\ProofPart{a}`, etc. The counter for `\Step` runs through the proof. The role in `\ProofLine[references]{role}{formula}` is `Let`, `Suppose`, `Define`, `Then` or `Case`. Local parameters take no A number. Use `\ProofDisplay[references]{formula}` or `\ProofAligned[references]{aligned content}` for displayed inferences. |
 | Justifications | Separate references with commas. Use `\EntryRef{entry}`, `\ResultRef{result}`, `\PartRef{result}{letter}`, `\StepRef{earlier-step-in-this-clause}`, `\EqRef{equation-in-this-clause}` or `\Basis{short name}{source}{locator}`. Cite the specific clause of a multipart result. |
 
@@ -139,9 +143,9 @@ Trace dependencies from the mathematical statements and proofs. Maintain the man
 
 - `groups` gives the `key` and A `members` of each group. When definitions intervene, add `entries` in the exact order inside the box, including D entries. Maintain the group title only in the source.
 - `entries` maps every A member, standalone A entry and D entry to `introduces` and `needs`. Record the new free symbols for `Let` and `For …, let`, an empty list for `Suppose` and the new notation for `Define`. Record just the base symbol, for example `"\\delta"` in JSON for $\delta_i$. Bind the index separately. List all direct dependencies in `needs`.
-- Each record in `clauses` has a unique `name`, such as `iteration:b`. List the expected display keys in `references` and the individual A hypotheses actually needed in `premises`. Trace dependencies through D entries without listing them as premises.
+- Each record in `clauses` has a unique `name`, such as `iteration:b`. For `references`, merge the heading keys and that part's additional keys in declaration order. Keep separately cited members separate. For `premises`, give the complete list of individual A members independently required by the clause. Neither list contains `*`. Trace dependencies through D entries without listing them as premises.
 
-For Theorem 1, Theorem 2(a), Theorem 2(b) and Lemma 3, the printed counts are 3, 5, 5 and 2. The expanded counts are 6, 9, 8 and 2. Lemma 3 uses A1 and A2(a) and requires no contraction constant.
+The example prints 11 A references (3 in Theorem 1, 4 shared and 1 per part in Theorem 2, 2 in Lemma 3) and 2 `(*)` links. Restoring each list and expanding its groups gives 6, 9, 8 and 2 member uses respectively, 25 in all. Lemma 3 requires no contraction constant.
 
 The [checker](../check_note.py) checks syntax, symbol names, recorded dependencies, proof clauses and circular references. It tracks simple and tuple binders with `\in` or `\subseteq`, visible grouping brackets, basic set builders and labelled parts. It checks free symbols in statements against the manifest. Proof-local choices, general operator scope, equivalence on empty domains and shared witnesses across rewrites still require mathematical review. Add positive and negative tests before extending the grammar. Record any formal verification as part of the [final review](../theory_note_spec.md#final-review). The example has no Lean verification.
 
@@ -245,7 +249,7 @@ For a requested statements-only edition or a regression check, run `pdflatex -no
 
 ## Regression checks
 
-Run `python -B template/check_layout.py` from the repository root with pdfLaTeX and `pdfplumber` available. The layout tests compile a two-page fixture and a copy of the example with a longer assumption title in temporary directories. They check baselines, row spacing, hanging indents, punctuation, named premises in both statement sections, supplementary link targets and number-only proof references. The standard source checks require only Python.
+Run `python -B template/check_layout.py` from the repository root with pdfLaTeX and `pdfplumber` available. The layout tests compile temporary fixtures and a copy of the example with a longer assumption title. They check baselines, row spacing, hanging indents, punctuation, named premises in both statement sections, supplementary link targets and number-only proof references. They also check that `(*)` reaches the right list across pages and in adjacent results. The standard source checks require only Python.
 
 1. Run `python -B -m unittest -v`. Check that the negative cases cover missing clause labels, duplicate `If` lines, inherited assumptions, incorrect group expansion, undeclared indices, self-reference, missing proofs, cycles and invalid sources. In a temporary copy, remove `\ResultPart{b}` and verify that LaTeX stops at the second `If`.
 2. Inspect fonts, margins, headers, contents, bookmarks, parts and numbering in the PDF. Test repeated table headers, frame breaks, heading placement, the widest labels and long formulas. Check each [multiline formula](#multiline-formulas) for an isolated first row, ambiguous clause ownership or a floating or duplicate period. Check the clearance between subscripts and superscripts on consecutive lines. Rename a group once and check every reference after recompilation.

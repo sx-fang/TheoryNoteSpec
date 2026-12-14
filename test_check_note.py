@@ -19,7 +19,9 @@ DATA = json.loads(BASE.with_suffix(".json").read_text(encoding="utf-8"))
 SPEC = (ROOT / "theory_note_spec.md").read_text(encoding="utf-8")
 GUIDE = (ROOT / "OPEN_REFERENCES.md").read_text(encoding="utf-8")
 CLS = (BASE.parent / "theorynote.cls").read_text(encoding="utf-8")
-SECOND = r"\Premises{space,map,fixed,path,vanishing}"
+SHARED = r"\SharedPremises{space,map,fixed,path}"
+FIRST = r"\Premises{*,window}"
+SECOND = r"\Premises{*,vanishing}"
 PATH = r"\ForLet{path}{i \in \mathbb{N}_{0}}{x_{i} \in X}"
 
 
@@ -382,6 +384,98 @@ class TemplateChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 template(changed)
 
+    def test_shared_premises_preserve_the_full_manifest(self):
+        compact = audit_note(TEX, DATA)
+        self.assertEqual(compact.shared, {"iteration": ["space", "map", "fixed", "path"]})
+        self.assertEqual((compact.printed_count, compact.star_count), (11, 2))
+        self.assertEqual(sum(len(c["premises"]) for c in compact.clauses.values()), 25)
+        full = TEX.replace(SHARED, "").replace(r"\Premises{*,", r"\Premises{space,map,fixed,path,")
+        explicit = audit_note(full, DATA)
+        self.assertEqual((explicit.printed_count, explicit.star_count), (15, 0))
+        self.assertEqual(explicit.clauses, compact.clauses)
+        self.assertEqual(explicit.labels, compact.labels)
+        self.assertEqual(explicit.deps, compact.deps)
+        second = r"\Premises{space,map,fixed,path,vanishing}"
+        self.reject([
+            (second, SECOND),
+            (second, r"\Premises{vanishing}"),
+            (second, r"\Premises{space,self,rate,fixed,path,vanishing}"),
+            (second, r"\Premises{space,fixed,map,path,vanishing}"),
+        ], full)
+        # The independent ledger must still list the complete premises.
+        for field in ("references", "premises"):
+            data = copy.deepcopy(DATA)
+            data["clauses"][2][field] = ["vanishing"]
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                audit_note(TEX, data)
+
+    def test_supplementary_shared_premises_and_partial_group(self):
+        # A2(a) belongs to both clauses. Only (b) also uses A2(b,c).
+        lemma = r"""\begin{lemma}{Pointwise estimates}{pointwise}
+  \SharedPremises{space,self,point}
+  \ResultPart{a}\Premises{*}\Conclusion{r(p)=d(p,T(p))}
+  \ResultPart{b}\Premises{*,factor,rate}\Conclusion{\forall x\in X\colon d(T(x),T(p))\le q\,d(x,p)}
+\end{lemma}
+"""
+        proof = r"""\begin{noteproof}{pointwise}
+  \ProofPart{a}\ProofLine[\EntryRef{residual},\EntryRef{point}]{Then}{r(p)=d(p,T(p))}
+  \ProofPart{b}\ProofLine[\EntryRef{rate}]{Then}{\forall x\in X\colon d(T(x),T(p))\le q\,d(x,p)}
+\end{noteproof}
+"""
+        tex = TEX.replace(r"\Proofs", lemma + r"\Proofs")
+        tex = tex.replace(r"\end{document}", proof + r"\end{document}")
+        data = copy.deepcopy(DATA)
+        for part, keys in [("a", ["space", "self", "point"]),
+                           ("b", ["space", "self", "factor", "rate", "point"])]:
+            data["clauses"].append({"name": "pointwise:" + part, "references": keys, "premises": keys})
+        note = audit_note(tex, data)
+        self.assertEqual(note.shared["pointwise"], ["space", "self", "point"])
+        self.assertEqual((note.printed_count, note.star_count), (16, 4))
+        self.assertEqual(check_rows(tex, data)["pointwise:a"], ["space", "self", "point"])
+        with self.assertRaises(ValueError):
+            audit_note(tex.replace(r"\Premises{*}\Conclusion", r"\Then"))
+
+        # Compare expanded members even without a manifest. The printed keys
+        # "self" and "map" differ, yet A2(a) occurs in both parts.
+        incomplete = lemma.replace("{space,self,point}", "{space,point}").replace(
+            "{*}", "{*,self}").replace("{*,factor,rate}", "{*,map}")
+        with self.assertRaises(ValueError):
+            audit_note(tex.replace(lemma, incomplete))
+        with self.assertRaises(ValueError):
+            audit_note(tex.replace(proof, proof.replace("{residual}", "{map}")), data)
+
+    def test_shared_header_and_star_are_local_and_explicit(self):
+        self.reject([
+            (SHARED, ""),
+            (SHARED, SHARED + SHARED),
+            (SHARED, r"\SharedPremises{}"),
+            (SHARED, r"\SharedPremises{space,self,map,fixed,path}"),
+            (SHARED, r"\SharedPremises{space,fixed,map,path}"),
+            (SHARED, r"\SharedPremises{space,map,fixed,path,defect}"),
+            (SHARED, r"\SharedPremises{*,space,map,fixed,path}"),
+            (FIRST, r"\Premises{window,*}"),
+            (FIRST, r"\Premises{*,*,window}"),
+            (FIRST, r"\Premises{*,rate,window}"),
+            (FIRST, r"\Premises{*,bound,interval}"),
+            (FIRST, r"\Premises{*,}"),
+            (SECOND, r"\Premises{space,map,fixed,path,vanishing}"),
+            (r"\Premises{space,self}", r"\Premises{*}"),
+            (r"\EntryRef{vanishing}", r"\EntryRef{*}"),
+            (r"\Conclusion[limit]{", r"\Conclusion[limit]{(*)"),
+            (r"\ProofLine{Then}{b_{0}", r"\ProofLine{Then}{(*)b_{0}"),
+        ])
+        late = TEX.replace(SHARED, "").replace(FIRST, SHARED + FIRST)
+        with self.assertRaises(ValueError):
+            audit_note(late)
+        # A header cannot be used for a single part, even with a matching proof.
+        single = TEX.replace(r"\Premises{space,self}",
+                             r"\SharedPremises{space,self}\ResultPart{a}\Premises{*}")
+        single = single.replace(r"\begin{noteproof}{variation}", r"\begin{noteproof}{variation}\ProofPart{a}")
+        with self.assertRaises(ValueError):
+            audit_note(single)
+        # Ordinary mathematical stars are still valid.
+        audit_note(TEX.replace("c_{0} = 1", "c_{0}^* = 1"), DATA)
+
     def test_no_implicit_if_or_inheritance(self):
         self.reject([
             (r"\ResultPart{b}", ""),
@@ -389,12 +483,10 @@ class TemplateChecks(unittest.TestCase):
             (SECOND, SECOND + SECOND),
             (SECOND, ""),
             (SECOND, r"\Premises{vanishing}"),
-            (SECOND, r"\Premises{space,self,rate,fixed,path,vanishing}"),
-            (SECOND, r"\Premises{space,map,fixed,path,window}"),
-            (SECOND, r"\Premises{space,map,fixed,path,window,vanishing}"),
-            (SECOND, r"\Premises{space,map,fixed,path,defect,vanishing}"),
-            (SECOND, r"\Premises{space,fixed,map,path,vanishing}"),
-            (SECOND, r"\Premises{space,map,fixed,path,\eqref{finite}}"),
+            (SECOND, FIRST),
+            (SECOND, r"\Premises{*,window,vanishing}"),
+            (SECOND, r"\Premises{*,defect,vanishing}"),
+            (SECOND, r"\Premises{*,\eqref{finite}}"),
             (r"\EntryRef{vanishing}", r"\EntryRef{window}"),
             (r"c_{0} = 1", r"c_{0} = \varepsilon"),
             (r"\PartRef{iteration}{a}", r"\StepRef{2}"),
@@ -608,6 +700,7 @@ class TemplateChecks(unittest.TestCase):
         exported = standalone(TEX, CLS)
         self.assertNotIn(r"\documentclass{theorynote}", exported)
         self.assertIn(r"\newcommand{\Premises}", exported)
+        self.assertIn(r"\SharedPremises{space,map,fixed,path}", exported)
         self.assertEqual(check_guide(exported, SPEC), check_guide(TEX, SPEC))
 
     def test_export_preserves_the_mit_notice_as_comments(self):

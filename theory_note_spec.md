@@ -104,6 +104,7 @@ Give each entry a single top-level role. Branches, recursion and line breaks wit
 | `For …, let` | Given indexed data (A) | Bind the indices first, then declare the family with its type at those indices. The entire declaration takes one A entry or group member. |
 | `Suppose` | Hypothesis (A) | Impose a condition on objects already in scope. Quantifiers may bind local variables. Exclude claims still to be proved. |
 | `Define` | Defined notation (D) | Use $:=$ to specify new notation in terms of available objects. Include only conditions internal to that definition. |
+| `(*) Premises` | Optional list within a result | List the existing A entries shared by all parts. This heading creates no hypothesis, binding or number. The marker `(*)` refers to this list only within that result. |
 | `If …, then …` | Conditional conclusion | State sufficient conditions in the same clause as their conclusion. Use $\Longrightarrow$, $\Longleftarrow$ and $\Longleftrightarrow$ to distinguish the two directions and equivalence. |
 | `Then` | Unconditional result or inference in a proof | In a result box, use it alone only if there are no external premises. Record that fact in the manifest. In a proof, make the active conditions and justification traceable. |
 
@@ -117,21 +118,18 @@ Do not use `suitable`, `sufficiently small`, `regular enough`, `as above`, `unde
 
 ### 5. Premises of each clause
 
-**Write one complete implication per clause.** The word `then` marks the start of the conclusion. The list after `If` gives the premises. Give independent implications separate labels and repeat every shared premise in each clause. Never put a common `If` before the first clause or two independent `If` lines inside one clause. Adjacent clauses do not inherit assumptions, local variables, witnesses or conclusions. Joint conclusions may share one implication. Make the grouping and quantifiers of nested implications explicit.
+**Write one complete implication per clause.** The list after `If` gives the premises and `then` starts the conclusion. Give independent implications separate labels. Never put an `If` before the first part or two independent `If` lines inside one clause. Adjacent clauses do not inherit assumptions, local variables, witnesses or conclusions. Joint conclusions may share one implication. Make the grouping and quantifiers of nested implications explicit.
 
-For shared assumptions $H$ and separate assumptions $P,Q$, write
+**Use `Premises` only when it makes the result easier to read.** In both main and supplementary results, either list all premises in each clause or, for two or more parts, put one unnumbered `(*) Premises` list immediately before part (a). Link each `(*)` after `If` to the list in that same result, even across pages. Keep the full form if no premises are shared or if looking up the list would cost more than repeating it.
 
-$$
-\text{(a)}\quad (H\land P)\Longrightarrow C_1,\qquad
-\text{(b)}\quad (H\land Q)\Longrightarrow C_2 .
-$$
-
-If (b) also requires $P$, list it in (b). If $H\land Q$ implies $P$, derive it in the proof. To invoke (a), give the substitution and check its premises for those arguments. In [Theorem 2 of the example](template/README.md#one-implication-per-clause), the proof of (b) derives the finite-interval bound needed to invoke (a).
+1. Determine the full set of required A members for each part independently. Expand groups before taking the intersection of **all** parts. The shared list must expand to exactly that nonempty intersection. Cite a whole group there only when every member is shared. Keep the same objects, arguments, domains, quantifiers and witness dependencies. Do not extract a local binder or one branch of an alternative.
+2. Start every part with `If (*)` followed by precisely its remaining premises, without overlap. Write `If (*), then` when the shared list suffices. Reserve standalone `Then` for results without external premises. Write each list in declaration order. To read a part on its own, replace `(*)` with the list in that result and merge in declaration order.
+3. Check each restored implication against its own proof. If part (b) uses part (a), give the substitution and verify every premise of (a). Derive conditions implied by (b) in the proof. In [Theorem 2](template/README.md#one-implication-per-clause), both parts cite A1, A2, A4 and A6 through `(*)`. Only (a) assumes A8. Part (b) assumes A9 and derives the interval bound needed to apply (a).
 
 **Group by object, scope and use.** Give each A group its own box and one level of lettered members. A standalone A entry may have a short title. Citing the group includes all its data and hypotheses with their original quantifiers and internal logic. Preserve disjunctions between alternatives. Only the group's A entries and necessary intervening definitions belong in its box. Each D entry receives its own number and leaves the group's lettering intact. Never nest assumption and result boxes.
 
 - In declaration order, list all external premises actually needed, including basic data and indirect dependencies through definitions. In both main and supplementary results the class prints the original assumption title after the number. Maintain each title once. A member displays its group's title and links to that member alone. Untitled entries and proof references use numbers only. Cite the whole group only if every member is needed. Otherwise list the exact members. Split clauses that still carry extra conditions.
-- The premise list admits only A groups, members and standalone A entries. Exclude D entries, equation numbers, objects still to be constructed, proved properties, assumptions specific to other clauses and redundant hypotheses. Give a reusable assumption its own A entry first. Never add an unrelated condition just to introduce a symbol.
+- After replacing `(*)`, a premise list admits only A groups, members and standalone A entries. Exclude D entries, equation numbers, objects still to be constructed, proved properties, assumptions specific to other clauses and redundant hypotheses. Give a reusable assumption its own A entry first. Never add an unrelated condition just to introduce a symbol.
 - At every direct or indirect use of a definition, substitute the actual arguments and check domains, existence, uniqueness, measurability, integrability, differentiability, convergence and endpoints as applicable. Rule out undefined extended-real operations. Derive every required condition from the active premises and previous results. Notation supplies no hypotheses. Recheck uses across clauses and parameter domains. Never use the target conclusion to establish its own meaning.
 - If $m:=\mathbb E[X]$ requires $\mathbb E[|X|]<\infty$, a finite second moment on a probability space suffices after proving integrability. Measurability alone does not suffice. Put nontrivial arguments for well-definedness in the proof before first reliance on them.
 - Expand a cited equation into every formula under its number. Preserve internal quantifiers and make substitutions explicit. Outside assumptions, quantifiers and conventions do not travel with an equation number. Bind free variables, check applicability and specify the logical role at the new location. Split a display before citing a proper subset of its claims. To cite a complete implication by number, include the implication inside the numbered display.
@@ -171,7 +169,7 @@ In the PDF, readers must be able to tell where each entry starts and ends, which
 
 ### 11. Proofs and justifications
 
-Match each proof to the statement key, order and clause labels. Link result titles and proof headings in both directions. Do the same for corresponding clause labels. Start with each clause's own premises and finish with its stated conclusion or equation reference. Share an argument only when its hypotheses hold in every clause that uses it. A citation of another clause invokes the entire implication. Verify each premise for that instance.
+Match each proof to the statement key, order and clause labels. Link result titles and proof headings in both directions. Do the same for corresponding clause labels. Start with each clause's full premises, including those referenced by `(*)`, and finish with its stated conclusion or equation reference. Cite A entries directly in proofs. Share an argument only when its hypotheses hold in every clause that uses it. A citation of another clause invokes the entire implication. Verify each premise for that instance.
 
 - Use formulas throughout. `Let` and `For …, let` declare local data, `Suppose` imposes a local hypothesis, `Define` introduces notation and `Then` marks an inference. Justify each witness choice and preserve its dependencies. Write conditional inferences as implications. Use `Case` for branches and number `Step` entries consecutively from 1 within each proof. Local declarations consume no A or D numbers. Specify the scope of quantifiers, temporary hypotheses and branches. Cover all cases and discharge local hypotheses. Apply Rule 6 to mathematical terminology. Do not hide prose in titles, method names, citations, bibliographies or tables. The same rules apply to applications and auxiliary derivations.
 - Combine direct substitutions and chains of equalities where clear. For every other nontrivial step, cite the relevant A or D entry, result, clause, step, equation or exact standard result next to the inference. Check the hypotheses, especially for exchanges of limits, expectations, differentiation, sums and integrals. Handle zero factors, infinities, endpoints and exceptional sets. A citation alone does not check applicability. Exclude circular reasoning.
@@ -195,6 +193,7 @@ The verbatim requirement applies to notes checked against this version. Changes 
     \makebox[1.3em][l]{\textbf{A}}\textbf{For \ldots, let} & For \((i,j)\in J\), let \(x_{i,j}\in X_{i,j}\). The family is given. The indices \(i,j\) are local.\\
     \makebox[1.3em][l]{\textbf{A}}\textbf{Suppose} & This entry imposes a condition on objects already in scope.\\
     \makebox[1.3em][l]{\textbf{D}}\textbf{Define} & This entry defines notation. Its conditions must hold at every use.\\
+    \((\ast)\) \textbf{Premises} & After \textbf{If}, \((\ast)\) stands for this result's shared list. Extra premises apply only to that part.\\
     \textbf{Then} & The conclusion follows from the assumptions in scope.\\[3pt]
     \(u := v,\quad u = v\) & The first expression defines \(u\) in terms of \(v\). The second asserts equality.\\
     \(f \colon X \to Y\) & The colon introduces the domain \(X\) and codomain \(Y\) of the map \(f\).\\
@@ -205,12 +204,11 @@ The verbatim requirement applies to notes checked against this version. Changes 
 \end{tabular}\par
 \endgroup
 \medskip
-\noindent Read quantifiers from left to right. In \(\forall x \in X \colon \exists y \in Y \colon R(x, y)\),
-each \(x\) has at least one \(y\) with \(R(x, y)\). The choice of \(y\) may depend on \(x\).
+\noindent Read quantifiers from left to right. The choice of \(y\) in \(\forall x \in X \colon \exists y \in Y \colon R(x, y)\) may depend on \(x\).
 \par\noindent A quantifier extends from its colon to the end of the innermost entry, part, logical group or set predicate.
 Commas, connectives and layout do not end its scope.
 In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
-\par\noindent A shared prefix binds all parts to the same variables and witnesses. Each part's own binders stay local.
+\par\noindent A shared quantifier prefix binds all parts to the same variables and witnesses. Each part's binders stay local.
 \par
 
 \medskip
@@ -227,7 +225,7 @@ Review each main result backwards without the proof. Then trace the hypotheses i
 | Independence and simplification | From the main statements alone, identify arbitrary data, witnesses, permitted dependencies and the scope of each conclusion. Record the original cases, constants, shared witnesses and new locations as in the [review for concision](#review-for-concision). |
 | Quantifier scope | Removing all line breaks, indentation and additional spacing must leave the scope of every quantifier and the logical structure of every statement uniquely determined. |
 | Symbols and uses | For both statement parts, record introductions, free and bound occurrences, domains and dependencies. Trace definitions, clauses and formulas to their premises. Check indices, fixed parameters, integration variables, endpoints, self-reference, out-of-domain calls and cycles. Supply derivations for mathematical implications. |
-| Premises and scope | Expand each A group. Compare the visible references, independently derived hypotheses and actual proof uses. Check omissions, redundancies, leakage between clauses and duplicate `If` lines. Report displayed and expanded counts. Hide the preceding clause and check that every premise remains clear. |
+| Premises and scope | Resolve each `(*)` within its result and expand each A group. Compare every restored clause with independently derived premises and proof uses. Check the exact intersection, omissions, redundancies, leakage and duplicate `If` lines. Count printed A references, `(*)` links and expanded member uses separately. Hide the other clauses and verify that all premises remain clear, including across page breaks. |
 | Wording and sources | Match senses, numbers, subclauses, scope, first use, row order and links against the approved indices and actual sources. Record pending items in drafts and approvals at release. Check the literal and rendered guide. |
 | Proofs | Check each inference, its direction, conditions, justification and discharge of local assumptions. Confirm the exact conclusion and reciprocal links for each clause. Make sure a cited supplementary result adds no unlisted assumptions. |
 | Output | Compile to stable references. Inspect every page, section, range, contents entry, bookmark, formula, page break, number, visible premise and link target. Exclude overflow, missing labels and ambiguous wraps. If requested, compare the statements-only edition clause by clause. Keep just the front matter and main statements, with no dangling proof links. |

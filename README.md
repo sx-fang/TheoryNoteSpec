@@ -20,7 +20,7 @@ In A4, `Let` declares $p\in X$ and `Suppose` requires $T(p)=p$. Each has its own
 
 In A6, `For` $i\in\mathbb{N}_0$, `let` $x_i\in X$ declares one given sequence. Only the sequence remains in scope. The [template guide](template/README.md#indexed-families) also shows joint and dependent index domains.
 
-In Theorem 2 on page 2 of the [example](template/theory_note_template.pdf), clause (a) gives an error bound over a finite interval. Clause (b) states convergence. Both list their full premises. Only (a) assumes a bound on the specified interval.
+In Theorem 2 on page 2 of the [example](template/theory_note_template.pdf), the unnumbered `Premises` line lists the data and hypotheses both parts use. Click `(*)` in either part to return to that list. Part (a) adds A8 for a finite interval bound. Part (b) adds A9 for convergence.
 
 On page 3 the proof of (b) derives the required bound on each tail interval before invoking (a). This distinction matters whenever a proof uses an earlier result without taking all its premises as additional hypotheses.
 

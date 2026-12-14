@@ -4,7 +4,7 @@
 
 **Source** [Residual Bounds and Inexact Fixed Point Iterations](theory_note_template.tex), v1.0-preview. This is an original example. There is no external manuscript to compare.
 
-**Coverage** All four clauses in the [manifest](theory_note_template.json). The [PDF](theory_note_template.pdf) has main statements on pages 1–2, a supplementary result on page 2 and proofs on page 3. The printed premise counts are 3, 5, 5 and 2. Expanding the groups gives 6, 9, 8 and 2. Each count includes the data declarations.
+**Coverage** All four clauses in the [manifest](theory_note_template.json). The [PDF](theory_note_template.pdf) has main statements on pages 1–2, a supplementary result on page 2 and proofs on page 3. Theorem 2 lists A1, A2, A4 and A6 once under `Premises`. Their seven members are exactly the intersection of (a) and (b). Part (a) adds the two members of A8. Part (b) adds A9. The note prints 11 A references and 2 `(*)` links. The four clauses use 6, 9, 8 and 2 members respectively, including data declarations.
 
 The declarations of $q$, $p$ and $(k,N,\varepsilon)$ retain their original domains. Their respective conditions are A2(c), A4(b) and A8(b). In A6, `For …, let` gives one sequence $x\in X^{\mathbb N_0}$. The index $i$ is local to A6. D7 binds its own index $i$. Reading the formulas without line breaks, D5(b) binds $t$ across both recursive clauses and $n$ only in the second. In Step 3 the bracket ends the bound on $n$ before the limit binds its own index.
 
