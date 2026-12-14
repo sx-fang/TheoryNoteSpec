@@ -1,6 +1,6 @@
 %% TheoryNoteSpec. The public commands are illustrated in theory_note_template.tex.
 \NeedsTeXFormat{LaTeX2e}[2022-11-01]
-\ProvidesClass{theorynote}[2026/12/13 v1.0-preview Theory notes]
+\ProvidesClass{theorynote}[2026/12/14 v1.0-preview Theory notes]
 \LoadClass[10pt,a4paper]{article}
 % Omit build times, file-derived identifiers and engine banner from shared examples.
 \ifdefined\pdfinfoomitdate\pdfinfoomitdate=1\relax\fi
@@ -83,16 +83,20 @@
   {\large\bfseries\color{noterule}#2\par}\nobreak}
 \newcommand{\MainStatements}{%
   \clearpage
-  \setlength{\abovedisplayskip}{2pt plus 1pt minus 1pt}%
-  \setlength{\belowdisplayskip}{2pt plus 1pt minus 1pt}%
-  \setlength{\abovedisplayshortskip}{2pt plus 1pt}%
-  \setlength{\belowdisplayshortskip}{2pt plus 1pt}%
-  \setlength{\jot}{2pt}\setlength{\parskip}{0pt}%
+  % Keep the front matter compact. Allow clearance for tall indices in
+  % adjacent rows throughout the statements and proofs.
+  \linespread{1.08}\selectfont
+  \setlength{\lineskiplimit}{2pt}\setlength{\lineskip}{2pt}%
+  \setlength{\abovedisplayskip}{4pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayskip}{4pt plus 1pt minus 1pt}%
+  \setlength{\abovedisplayshortskip}{3pt plus 1pt}%
+  \setlength{\belowdisplayshortskip}{3pt plus 1pt}%
+  \setlength{\jot}{5.5pt}\setlength{\parskip}{0pt}%
   \TNmaintrue
   \TNstart{main}{Main statements}{Main statements \TNmainrange\space with assumptions and definitions}}
 \newcommand{\TNstopshort}{\ifdefined\StatementsOnly\expandafter\enddocument\fi}
 \newcommand{\SupplementaryResults}{%
-  \TNclose\TNstopshort\par\addvspace{1.6em}\Needspace{12\baselineskip}%
+  \TNclose\TNstopshort\par\addvspace{1.15em}\Needspace{8\baselineskip}%
   \TNstart{extra}{Supplementary results}{Supplementary results}}
 \newcommand{\Proofs}{%
   \TNclose\TNstopshort\clearpage
@@ -107,7 +111,7 @@
 % The frame extends into the margins. Text and labels keep their common origins.
 \tcbset{noteframe/.style={enhanced,breakable,sharp corners,colback=white,
   frame hidden,borderline={.5pt}{0pt}{noterule},boxrule=.5pt,boxsep=0pt,
-  left=2.3mm,right=2.3mm,top=3.2pt,bottom=3.2pt,before skip=3.5pt,after skip=3.5pt,
+  left=2.3mm,right=2.3mm,top=3.8pt,bottom=3.8pt,before skip=4.2pt,after skip=4.2pt,
   pad before break*=4.5mm,pad after break=1.4mm,lines before break=4,oversize}}
 \newcounter{logicentry}
 \newcounter{parententry}
@@ -124,7 +128,7 @@
   \edef\@currentlabelname{#2}\label{tn:#1}}
 \newcommand{\TNnumber}[3]{%
   \def\TNprefix{#1}\refstepcounter{logicentry}\TNlabel{#2}{#3}}
-\newcommand{\TNentry}[1]{\par\addvspace{.26\baselineskip}\noindent
+\newcommand{\TNentry}[1]{\par\addvspace{.38\baselineskip}\noindent
   \hangindent=\TNwidth\hangafter=1\relax\makebox[\TNwidth][l]{\textbf{#1}}}
 \newlength{\TNwidth}
 \setlength{\TNwidth}{3.8em}
@@ -133,7 +137,41 @@
   \settowidth{\TNmeasure}{\textbf{#1}\enspace}%
   \ifdim\TNmeasure>\TNwidth\global\TNwidth=\TNmeasure\fi}
 \AtEndDocument{\immediate\write\@auxout{\string\setlength{\string\TNwidth}{\the\TNwidth}}}
-\newcommand{\TNword}[2]{\textbf{#1}\nobreakspace\(#2.\)\par}
+% In running text the label and keyword belong to the first row. A numbered
+% display keeps its equation number centered beside the complete block.
+\newcommand{\TNanchor}{t}
+\newcommand{\ClauseBreak}{\\[3.5pt]}
+\newcommand{\TNrows}[1]{\begin{lgathered}[\TNanchor]#1\end{lgathered}}
+\newcommand{\TNaligned}[1]{\begin{aligned}[c]#1\end{aligned}}
+\newcommand{\FormulaRows}[1]{\TNpunct\TNrows{#1}}
+\newcommand{\TNdisplay}[1]{\def\TNanchor{c}\TNmath{#1}}
+\ExplSyntaxOn
+\tl_new:N \l__tn_math_tl
+\cs_new_protected:Npn \TNmath #1 { \TNpunct \use:n {#1} }
+% Finish the token list before TeX starts reading alignment cells.
+\cs_new_protected:Npn \TNpunct #1#2
+  {
+    \tl_set:Nn \l__tn_math_tl {#2}
+    \tl_trim_spaces:N \l__tn_math_tl
+    \tl_if_head_eq_meaning:VNF \l__tn_math_tl \FormulaRows
+      {
+        % A final cases has no right delimiter. Put the stop inside its
+        % last branch. Leave matrices and nonterminal cases intact.
+        \tl_set:Nx \l_tmpa_tl { \tl_range:Nnn \l__tn_math_tl {-2} {-1} }
+        \tl_if_eq:NnTF \l_tmpa_tl { \end{cases} }
+          {
+            \tl_set:Nx \l__tn_math_tl { \tl_range:Nnn \l__tn_math_tl {1} {-3} }
+            \tl_put_right:Nn \l__tn_math_tl { . \end{cases} }
+          }
+          { \tl_put_right:Nn \l__tn_math_tl { . } }
+      }
+    \exp_args:NV #1 \l__tn_math_tl
+  }
+\ExplSyntaxOff
+\newcommand{\TNword}[2]{%
+  \settowidth{\TNmeasure}{\textbf{#1}\nobreakspace}%
+  \advance\hangindent by \TNmeasure\hangafter=1\relax
+  \textbf{#1}\nobreakspace\(\TNmath{#2}\)\par}
 \newenvironment{assumption}[2]{%
   \begin{tcolorbox}[noteframe]%
   \def\TNgroup{#2}\def\TNname{#1}%
@@ -173,9 +211,9 @@
   \TNresetpart}
 \newcommand{\Conclusion}[2][]{%
   \TNrequire{1}{A conclusion needs its own premises}\def\TNstate{2}%
-  \ifstrempty{#1}{\[#2.\]}{\begin{equation}\label{eq:#1}#2.\end{equation}}}
+  \ifstrempty{#1}{\[\TNdisplay{#2}\]}{\begin{equation}\label{eq:#1}\TNdisplay{#2}\end{equation}}}
 \newcommand{\Then}[1]{\TNrequire{0}{Unexpected unconditional statement}%
-  \def\TNstate{2}\par\TNprintpart\TNword{Then}{#1}\TNresetpart}
+  \def\TNstate{2}\par\settowidth{\hangindent}{\TNpartlead}\TNprintpart\TNword{Then}{#1}\TNresetpart}
 \newcommand{\EqRef}[1]{\eqref{eq:#1}}
 \newcommand{\ResultRef}[1]{\hyperref[res:#1]{\ref*{res:#1}}}
 \newcommand{\PartRef}[2]{\hyperref[stmt:#1:#2]{\ref*{res:#1}(#2)}}
@@ -216,12 +254,12 @@
 \newcommand{\StepRef}[1]{\hyperref[step:\TNkey:#1]{Step #1}}
 \newcommand{\Basis}[3]{{\color{noterule}\textit{#1} [#2, #3]}}
 \newcommand{\ProofLine}[3][]{%
-  \ifhmode\else\noindent\fi\textbf{#2}\nobreakspace\(#3.\)%
+  \ifhmode\else\noindent\fi\textbf{#2}\nobreakspace\(\TNmath{#3}\)%
   \ifstrempty{#1}{}{\hfill\quad #1}\par}
 \newcommand{\ProofDisplay}[2][]{%
   \ifhmode\else\noindent\fi\textbf{Then}%
-  \ifstrempty{#1}{}{\hfill\quad #1}\nobreak\[#2.\]\par}
+  \ifstrempty{#1}{}{\hfill\quad #1}\nobreak\[\TNdisplay{#2}\]\par}
 \newcommand{\ProofAligned}[2][]{%
   \ifhmode\else\noindent\fi\textbf{Then}%
-  \ifstrempty{#1}{}{\hfill\quad #1}\nobreak\[\begin{aligned}#2.\end{aligned}\]\par}
+  \ifstrempty{#1}{}{\hfill\quad #1}\nobreak\[\TNpunct\TNaligned{#2}\]\par}
 \endinput

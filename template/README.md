@@ -4,6 +4,12 @@
 
 Keep the class, source and manifest together. Replace the title and content. Preserve `\documentclass{theorynote}`, the table of contents and the fixed reading guide. Maintain all styling in the class. Use stable keys beginning with an English letter, followed by letters, digits, underscores or hyphens. Keep display numbers out of keys.
 
+## Numbering and navigation
+
+Assumptions and definitions share one sequence. An assumption group takes one A number with lettered members. An intervening definition takes the next D number without interrupting the member letters. Theorems, corollaries, lemmas, propositions and counterexamples share a second sequence. Both start at 1 and run across sections and parts. Use keys for references. The class supplies display numbers and repeated group names.
+
+Keep titles with the first line of content. Let front matter span pages and repeat table headings. Check that the contents and bookmarks follow the reading order. The contents show each part's page range, the main result numbers and both proof divisions when present.
+
 ## One implication per clause
 
 In [Theorem 2](theory_note_template.tex), clause (a) uses A8(a) and clause (b) uses A8(b). The class assigns the numbers. Cover either clause and the other still states a complete implication.
@@ -35,6 +41,22 @@ In [Theorem 2](theory_note_template.tex), clause (a) uses A8(a) and clause (b) u
 | Results | The environments `theorem`, `corollary`, `proposition`, `lemma` and `counterexample` take `{short title}{result-key}`. Citing a whole group includes every A member. Cite individual keys for a subset. |
 | Proofs | Use `\begin{noteproof}{result-key}` and `\end{noteproof}`. Match each statement clause with `\ProofPart{a}`, etc. The counter for `\Step` runs through the proof. The role in `\ProofLine[references]{role}{formula}` is `Suppose`, `Define`, `Then` or `Case`. Use `\ProofDisplay[references]{formula}` or `\ProofAligned[references]{aligned content}` for displayed inferences. |
 | Justifications | Separate references with commas. Use `\EntryRef{entry}`, `\ResultRef{result}`, `\PartRef{result}{letter}`, `\StepRef{earlier-step-in-this-clause}`, `\EqRef{equation-in-this-clause}` or `\Basis{short name}{source}{locator}`. Cite the specific clause of a multipart result. |
+
+## Multiline formulas
+
+Keep one logical entry in one command. When it needs several rows, enclose the entire formula in `\FormulaRows{...}`. Separate the rows with `\\` at mathematical boundaries. The example uses this form in D5 and A8(a).
+
+```tex
+\Suppose{window}{\FormulaRows{
+  k, N \in \mathbb{N}_{0},\quad \varepsilon \in [0, \infty),\\
+  \forall i \in \mathbb{N}_{0} \colon k \le i < k + N \Longrightarrow \delta_{i} \le \varepsilon}}
+```
+
+- Use `\FormulaRows` in `\Define`, `\Suppose`, `\Then`, `\Conclusion`, `\ProofLine` and `\ProofDisplay`. Inline numbers and logical keywords share the first row's baseline. Continuations start under the first symbol. For a displayed conclusion, keep the equation number beside the whole block.
+- Within a single entry, use `\ClauseBreak` in place of `\\` before a new subdivision that needs more separation. This changes only the gap. Independent conclusions still require separate `\ResultPart` commands. The class sets line spacing for statements and proofs, including extra clearance for indices. Do not set row heights or insert blank rows.
+- The class adds one period after the last expression. If the formula ends in `cases`, the period follows the last branch. Keep `cases`, `pmatrix` and `bmatrix` inside their mathematical rows. Their internal alignment marks and breaks belong to that object.
+- To migrate an outer `aligned` or `lgathered` block, replace the environment with `\FormulaRows` and remove outer alignment marks, manual indentation and the final period. For aligned proof calculations use `\ProofAligned` directly with `&` and `\\`. Never nest `\FormulaRows` or end it with a break.
+- Each block must fit on a page. If a block is too long, separate independent entries or move derivations to the proof while preserving the original scope. Do not shrink text, force breaks in `\Premises` or repeat a logical marker to continue the same statement.
 
 ## Choosing a definition
 
@@ -160,8 +182,10 @@ For a requested statements-only edition or a regression check, run `pdflatex -no
 
 ## Regression checks
 
+For a change to multiline layout, run `python -B template/check_layout.py` from the repository root with pdfLaTeX and `pdfplumber` available. This separate test compiles a one-page fixture in a temporary directory and checks the baselines, row spacing, continuation indents and final periods in the PDF. It covers adjacent definitions, lettered assumptions, results, proof lines and terminal cases. The standard source checks require only Python.
+
 1. Run `python -B -m unittest -v`. Check that the negative cases cover missing clause labels, duplicate `If` lines, inherited assumptions, incorrect group expansion, undeclared indices, self-reference, missing proofs, cycles and invalid sources. In a temporary copy, remove `\ResultPart{b}` and verify that LaTeX stops at the second `If`.
-2. Inspect fonts, margins, headers, contents, bookmarks, parts and numbering in the PDF. Test repeated table headers, frame breaks, heading placement, the widest labels and long formulas. Rename a group once and check every reference after recompilation.
+2. Inspect fonts, margins, headers, contents, bookmarks, parts and numbering in the PDF. Test repeated table headers, frame breaks, heading placement, the widest labels and long formulas. Check each [multiline formula](#multiline-formulas) for an isolated first row, ambiguous clause ownership or a floating or duplicate period. Check the clearance between subscripts and superscripts on consecutive lines. Rename a group once and check every reference after recompilation.
 3. In a temporary copy narrow the text block and lengthen a group name. Keep each number with the first word, and the final word with `then`. Continuation lines must align with the first A label. Count a wrapped link once and verify each segment against its destination. Check groups, members, definitions, results, clauses, proofs, equations, sources and first uses.
 4. Compare the full, standalone and statements-only editions. Preserve the [fixed guide](../theory_note_spec.md#fixed-reading-guide) exactly. Record the tested versions, builds and checks.
 

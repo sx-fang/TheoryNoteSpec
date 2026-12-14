@@ -133,13 +133,50 @@ def entries_by(rows, field):
     return result
 
 
+def formula_body(expr, where, *, aligned=False):
+    """Check outer rows without treating matrix or cases cells as separate claims."""
+    wrapper = re.match(r"\\FormulaRows\b\s*", expr)
+    if wrapper:
+        require(not aligned, f"{where}: ProofAligned already supplies its rows")
+        expr, end = argument(expr, wrapper.end())
+        require(end == len(wrapper.string), f"{where}: FormulaRows must enclose the entire formula")
+    require(not re.search(r"\\FormulaRows\b", expr), f"{where}: misplaced or nested FormulaRows")
+
+    # The class inserts one stop, inside the last branch of a terminal cases.
+    final = expr.removesuffix(r"\end{cases}").rstrip()
+    require(not re.search(r"(?<!\\right)(?<!\\left)\.$", final),
+            f"{where}: remove the final period supplied by the class")
+    stack, start = [], 0
+    for token in re.finditer(r"\\(begin|end)\{([A-Za-z*]+)\}|\\ClauseBreak\b|\\\\|&|\\.", expr):
+        kind, env = token.groups()
+        if kind == "begin":
+            require(env in {"cases", "pmatrix", "bmatrix"},
+                    f"{where}: use FormulaRows or ProofAligned instead of {env}")
+            stack.append(env)
+        elif kind == "end":
+            require(stack and stack.pop() == env, f"{where}: unmatched end of {env}")
+        elif not stack and token[0] == "&":
+            require(aligned, f"{where}: only ProofAligned takes alignment marks")
+        elif token[0] == r"\ClauseBreak" or (not stack and token[0] == r"\\"):
+            require(not stack, f"{where}: ClauseBreak belongs between outer rows")
+            require(wrapper or aligned, f"{where}: use FormulaRows for a multiline formula")
+            require(expr[start:token.start()].replace("&", "").strip(), f"{where}: empty row")
+            require(not expr[token.end():].lstrip().startswith(("[", "*")), f"{where}: custom row spacing")
+            start = token.end()
+    require(not stack, f"{where}: unclosed math environment")
+    require(expr[start:].replace("&", "").strip(), f"{where}: empty final row")
+    require(not wrapper or start, f"{where}: FormulaRows needs at least two rows")
+    require(not expr.endswith("&"), f"{where}: empty final alignment cell")
+    return re.sub(r"\\ClauseBreak\b", " ", expr)
+
+
 def math_symbols(expr, strict):
     """Check the supported binders and return free symbol heads, including indices."""
     require(expr.strip(), "empty formula")
     expr = re.sub(r"\\mathrm\{([a-zA-Z]+)\}",
                   lambda m: " " if m[1] in INDICES or len(m[1]) == 1 else m[0], expr)
     expr = re.sub(r"\\operatorname\{(?:rank|span|pen|tr|diag|supp)\}", " ", expr)
-    expr = re.sub(r"\\(?:begin|end)\{(?:aligned|cases|pmatrix|bmatrix)\}", " ", expr)
+    expr = re.sub(r"\\(?:begin|end)\{(?:cases|pmatrix|bmatrix)\}", " ", expr)
     bound = {}
     for m in BINDER.finditer(expr):
         for symbol in re.findall(ATOM, m[1]):
@@ -250,7 +287,8 @@ class Audit:
         require(self.term_use.setdefault(tag, at) == first, f"wrong first use: {tag}")
         return " "
 
-    def formula(self, expr, where, role, active=None):
+    def formula(self, expr, where, role, active=None, *, aligned=False):
+        expr = formula_body(expr, where, aligned=aligned)
         expr = TERM.sub(lambda m: self.term(m, where), expr)
         require((":=" in expr) == (role == "Define"), f"{where}: check definition vs assertion")
         if self.proof:
@@ -479,7 +517,7 @@ class Audit:
             role = args[0] if n == "ProofLine" else "Then"
             require(role in {"Then","Suppose","Define","Case"}, "unregistered proof role")
             require(re.fullmatch(r"[\s,]*", REF.sub(self.reference, c.option)), "unregistered justification")
-            self.formula(args[-1], name, role)
+            self.formula(args[-1], name, role, aligned=n == "ProofAligned")
 
     def check_aux(self, aux):
         records = re.findall(r"\\newlabel\{tn:([^{}]+)\}\{\{([^{}]*)\}\{[^{}]*\}\{([^{}]*)\}", aux)

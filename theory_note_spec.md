@@ -153,9 +153,9 @@ Mark new candidates `pending` in the local review record. Allow them only in the
 
 ### 10. Layout and numbering
 
-Use one version of `theorynote.cls`. The [example PDF](template/theory_note_template.pdf) shows the intended appearance. The class controls fonts, colors, margins, spacing, running heads, column widths, frames, premise wrapping, contents and links. Do not override styles locally, type display numbers or repeated group names by hand, force breaks in a premise list or shrink text to fit. See the [layout tests](template/README.md#regression-checks).
+Use the supplied `theorynote.cls` and its [documented commands](template/README.md#commands). Leave styling, spacing and numbering to the class. Preserve the numbering hierarchy and use stable keys that link to the exact entry or clause cited.
 
-Assumptions and definitions share a counter. Each A group consumes one main number. Theorems, corollaries, lemmas, propositions and counterexamples share a separate counter. Both start at 1 and continue across sections and parts. Use letters for clauses and stable keys for references. Each clause must link to its own location. Keep titles with the first line of their content. Allow front matter to span pages and repeat table headings on continuation pages. List parts and sections in reading order in the contents and bookmarks. Show the page ranges of the parts, the range of main result numbers and both proof headings when applicable.
+In the PDF, readers must be able to tell where each entry starts and ends, which lines each logical keyword governs and which entry owns each clause. Line breaks, page breaks and punctuation must preserve the mathematical meaning. Check the [rendered layout](template/README.md#regression-checks).
 
 ### 11. Proofs and justifications
 

@@ -59,16 +59,18 @@ The choice of \(y\) may depend on \(x\).
 \end{theorem}
 
 \section{Inexact iterations}
-\Define{powers}{\mathbb{N}_{0} := \{0, 1, 2, \ldots\},\quad
+\Define{powers}{\FormulaRows{
+  \mathbb{N}_{0} := \{0, 1, 2, \ldots\},\\
   \forall t \in [0, 1) \colon t^{0} := 1,\quad
-  \forall n \in \mathbb{N}_{0} \colon t^{n + 1} := t\,t^{n}}
+  \forall n \in \mathbb{N}_{0} \colon t^{n + 1} := t\,t^{n}}}
 \Suppose{path}{\forall i \in \mathbb{N}_{0} \colon x_{i} \in X}
 \Define{defect}{\forall i \in \mathbb{N}_{0} \colon
   \delta_{i} := d(x_{i + 1}, T(x_{i}))}
 
 \begin{assumption}{Local error bounds}{errors}
-  \Suppose{window}{k, N \in \mathbb{N}_{0},\quad \varepsilon \in [0, \infty),\quad
-    \forall i \in \mathbb{N}_{0} \colon k \le i < k + N \Longrightarrow \delta_{i} \le \varepsilon}
+  \Suppose{window}{\FormulaRows{
+    k, N \in \mathbb{N}_{0},\quad \varepsilon \in [0, \infty),\\
+    \forall i \in \mathbb{N}_{0} \colon k \le i < k + N \Longrightarrow \delta_{i} \le \varepsilon}}
   \Suppose{vanishing}{\lim_{i \to \infty}\delta_{i} = 0}
 \end{assumption}
 

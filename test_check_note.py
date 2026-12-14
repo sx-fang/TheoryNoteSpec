@@ -151,6 +151,43 @@ class TemplateChecks(unittest.TestCase):
             (r"\Conclusion[limit]{", r"\Conclusion[limit]{\varepsilon + "),
         ])
 
+    def test_multiline_entries_keep_their_dependencies(self):
+        old = r"\lim_{i \to \infty} d(x_{i}, p) = 0"
+        rows = r"\FormulaRows{\lim_{i \to \infty} d(x_{i}, p)\\= 0}"
+        tex = TEX.replace(old, rows).replace(
+            r"{Then}{r(p) = 0}", r"{Then}{\FormulaRows{r(p)\\= 0}}")
+        self.assertIn(rows, tex)
+        self.assertIn(r"{Then}{\FormulaRows", tex)
+        self.assertEqual(audit_note(tex, DATA).clauses, audit_note(TEX, DATA).clauses)
+        alternate = tex.replace(r"\ldots\},\\", r"\ldots\},\ClauseBreak")
+        self.assertIn(r"\ClauseBreak", alternate)
+        self.assertEqual(audit_note(alternate, DATA).clauses, audit_note(tex, DATA).clauses)
+        # A new row cannot borrow a condition from the other clause.
+        with self.assertRaisesRegex(ValueError, "missing conditions"):
+            audit_note(tex.replace(rows, rows[:-1] + r" + \varepsilon}"), DATA)
+        matrix = r"\begin{pmatrix}1&2\\3&4\end{pmatrix}"
+        cases = r"\begin{cases}0,&q=0,\\1,&q>0\end{cases}"
+        for block in (matrix, cases):
+            with self.subTest(block=block):
+                audit_note(TEX.replace("r(p) = 0", r"\FormulaRows{r(p)\\= " + block + "}"), DATA)
+
+    def test_reject_ambiguous_rows_and_punctuation(self):
+        old = r"\lim_{i \to \infty}\delta_{i} = 0"
+        bad = [r"\begin{aligned}&1\\&2\end{aligned}", r"\begin{lgathered}1\\2\end{lgathered}",
+               r"\begin{aligned}[t]1\\2\end{aligned}", r"1\\2", r"\FormulaRows{1}",
+               r"\FormulaRows{\\2}", r"\FormulaRows{1\\\\2}", r"\FormulaRows{1\\2\\}",
+               r"\FormulaRows{1\\[2pt]2}", r"\FormulaRows{1\\&2}", r"\FormulaRows{1\\2} + 3",
+               r"\FormulaRows{1\\\FormulaRows{2\\3}}", r"\FormulaRows{1\\2.}", old + ".",
+               r"\begin{cases}0,&q=0,\\1,&q>0.\end{cases}",
+               r"\begin{pmatrix}1\\2\end{bmatrix}", r"1\ClauseBreak 2",
+               r"\FormulaRows{1\ClauseBreak}", r"\FormulaRows{1\\\ClauseBreak 2}",
+               r"\FormulaRows{1\\\begin{cases}0,&x=0,\ClauseBreak 1,&x>0\end{cases}}"]
+        self.reject([(old, expr) for expr in bad] + [
+            (r"\ProofAligned[", r"\ProofDisplay["),
+            (r"{Then}{r(p) = 0}", r"{Then}{\begin{aligned}r(p)\\=0\end{aligned}}"),
+            (r"\Conclusion[limit]{", r"\Conclusion[limit]{\FormulaRows{1\\2}"),
+        ])
+
     def test_then_without_external_premises(self):
         before_sources = TEX.split(r"\section*{Sources of definitions}", 1)[0]
         note = before_sources + r"""\MainStatements
@@ -167,6 +204,9 @@ class TemplateChecks(unittest.TestCase):
         data = {"groups": [], "entries": {}, "clauses": [
             {"name": "identity", "references": [], "premises": [], "unconditional": True}]}
         self.assertTrue(audit_note(note, data).clauses["identity"]["unconditional"])
+        multiline = note.replace(r"\forall t \in \mathbb{R} \colon t = t",
+                                 r"\FormulaRows{\forall t \in \mathbb{R} \colon\\t = t}")
+        self.assertTrue(audit_note(multiline, data).clauses["identity"]["unconditional"])
         with self.assertRaises(ValueError):
             audit_note(note.replace(r"\Then{", r"\Then{q + "), data)
         del data["clauses"][0]["unconditional"]

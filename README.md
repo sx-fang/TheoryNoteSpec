@@ -27,7 +27,7 @@ python -B check_note.py template/theory_note_template.tex template/theory_note_t
 python -B -m unittest -v
 ```
 
-To write a note, copy [the class](template/theorynote.cls), [the example source](template/theory_note_template.tex) and [the manifest](template/theory_note_template.json) into the same directory. Rename the last two files for your note and keep the class filename unchanged.
+To write a note, copy [the class](template/theorynote.cls), [the example source](template/theory_note_template.tex) and [the manifest](template/theory_note_template.json) into the same directory. Rename the last two files for your note and keep the class filename unchanged. For [multiline formulas](template/README.md#multiline-formulas), use `\FormulaRows` as in D5 and A8(a).
 
 1. Replace the example with your own [statements, supplementary results and proofs](theory_note_spec.md#structure). Preserve the [fixed reading guide](theory_note_spec.md#fixed-reading-guide) verbatim.
 2. Trace the dependencies of each clause from the mathematics and the proof. Record them independently in the JSON manifest. Copying the printed premise list defeats the comparison.
