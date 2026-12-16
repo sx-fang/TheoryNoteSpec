@@ -506,6 +506,17 @@ class TemplateChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 template(changed)
 
+    def test_fixed_guide_connectives(self):
+        guide = template(SPEC)
+        for reading in (
+            r"\(\land\)~and", r"\(\lor\)~or (possibly both)", r"\(\neg\)~not",
+            r"\(\Longrightarrow\)~implies", r"\(\Longleftrightarrow\)~if and only if",
+        ):
+            with self.subTest(reading=reading):
+                self.assertEqual(guide.count(reading), 1)
+                with self.assertRaises(ValueError):
+                    check_guide(TEX.replace(reading, "", 1), SPEC)
+
     def test_shared_premises_preserve_the_full_manifest(self):
         compact = audit_note(TEX, DATA)
         self.assertEqual(compact.shared, {"iteration": ["space", "map", "fixed", "path"]})
