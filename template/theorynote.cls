@@ -1,6 +1,6 @@
 %% TheoryNoteSpec. The public commands are illustrated in theory_note_template.tex.
 \NeedsTeXFormat{LaTeX2e}[2022-11-01]
-\ProvidesClass{theorynote}[2026/12/14 v1.0-preview Theory notes]
+\ProvidesClass{theorynote}[2026/12/26 v1.0-preview Theory notes]
 \LoadClass[10pt,a4paper]{article}
 % Omit build times, file-derived identifiers and engine banner from shared examples.
 \ifdefined\pdfinfoomitdate\pdfinfoomitdate=1\relax\fi
@@ -128,8 +128,12 @@
   \edef\@currentlabelname{#2}\label{tn:#1}}
 \newcommand{\TNnumber}[3]{%
   \def\TNprefix{#1}\refstepcounter{logicentry}\TNlabel{#2}{#3}}
-\newcommand{\TNentry}[1]{\par\addvspace{.38\baselineskip}\noindent
-  \hangindent=\TNwidth\hangafter=1\relax\makebox[\TNwidth][l]{\textbf{#1}}}
+% Keep the original gap for numbered rows even after a heading or a box.
+% Create their destinations in the first line, after any page break.
+\newcommand{\TNentry}[2][]{\par
+  \ifstrempty{#1}{\addvspace{.38\baselineskip}}{\vskip.38\baselineskip\relax}%
+  \noindent#1%
+  \hangindent=\TNwidth\hangafter=1\relax\makebox[\TNwidth][l]{\textbf{#2}}}
 \newlength{\TNwidth}
 \setlength{\TNwidth}{3.8em}
 \newlength{\TNmeasure}
@@ -250,7 +254,7 @@
     \fi
     \TNsingletrue\TNentry{\thelogicentry}\TNheading}{%
     \ifnum\value{condition}=0 \TNentry{\thelogicentry}\TNheading\par\nobreak\fi
-    \refstepcounter{condition}\TNlabel{#1}{\TNname}\TNwiden{\thecondition}\TNentry{\thecondition}}}
+    \TNentry[\refstepcounter{condition}\TNlabel{#1}{\TNname}\TNwiden{\thecondition}]{\thecondition}}}
 \newcommand{\Let}[2]{\TNpremiselabel{#1}\TNword{Let}{#2}}
 \newcommand{\Suppose}[2]{\TNpremiselabel{#1}\TNword{Suppose}{#2}}
 % Typeset each half once. Allow a line break after the comma, keeping
@@ -263,7 +267,7 @@
 \newcommand{\ForLet}[3]{%
   \TNpremiselabel{#1}\begingroup\TNforlet{}{#2}{#3}\endgroup}
 \newcommand{\Define}[2]{%
-  \TNnumber{D}{#1}{}\begingroup\TNentry{\thelogicentry}%
+  \begingroup\TNentry[\TNnumber{D}{#1}{}]{\thelogicentry}%
   \renewcommand{\TNparttarget}[1]{\phantomsection
     \edef\@currentlabel{\thelogicentry(##1)}\TNlabel{#1:##1}{}}%
   \TNword{Define}{#2}\endgroup}
@@ -360,9 +364,10 @@
     \else\TNrequire{0}{Do not put a shared If before the first part}\fi
   \else\TNrequire{2}{Previous part is incomplete}\fi
   \edef\TNparts{\number\numexpr\TNparts+1\relax}\def\TNstate{0}%
-  \par\smallskip\phantomsection\label{stmt:\TNkey:#1}%
+  \par\smallskip
   \def\TNpartlead{\textbf{(#1)}\quad}%
-  \def\TNprintpart{\TNforward{proofpart:\TNkey:#1}{\textbf{(#1)}}\quad}\ignorespaces}
+  \def\TNprintpart{\leavevmode\phantomsection\label{stmt:\TNkey:#1}%
+    \TNforward{proofpart:\TNkey:#1}{\textbf{(#1)}}\quad}\ignorespaces}
 \newif\ifTNproof
 \newenvironment{noteproof}[1]{%
   \TNprooftrue\par\Needspace{4\baselineskip}\def\TNkey{#1}\setcounter{notestep}{0}%
@@ -370,7 +375,7 @@
   \addcontentsline{toc}{subsection}{\csname TNnumber@#1\endcsname\space (\csname TNtitle@#1\endcsname)}%
   \begin{proof}[{\ResultRef{#1}}]%
 }{\end{proof}}
-\newcommand{\ProofPart}[1]{\par\smallskip\phantomsection\label{proofpart:\TNkey:#1}%
+\newcommand{\ProofPart}[1]{\par\smallskip\leavevmode\phantomsection\label{proofpart:\TNkey:#1}%
   \hyperref[stmt:\TNkey:#1]{\textbf{(#1)}}\nobreak\enspace\ignorespaces}
 \newcommand{\Step}{\ifhmode\else\smallskip\fi\phantomsection\stepcounter{notestep}%
   \label{step:\TNkey:\arabic{notestep}}\textbf{Step \arabic{notestep}}\quad\ignorespaces}

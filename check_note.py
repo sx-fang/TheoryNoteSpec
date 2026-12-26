@@ -507,7 +507,8 @@ class Audit:
                 closed = True
             elif c.name == "Book" and closed:
                 book, data = c.args
-                require(book in self.books and book not in self.book_keys and data, "invalid bibliography key")
+                require(book in self.books, f"unregistered source {book!r} in theory_sources.tsv")
+                require(book not in self.book_keys and data, f"duplicate or empty bibliography entry: {book}")
                 link = self.books[book].get("online", "-")
                 if link.startswith("https://"):
                     suffix = r"\href{" + link.replace("#", r"\#") + "}{Online text}"
@@ -522,12 +523,11 @@ class Audit:
                 require((term, book) in self.terms and key(tag) not in self.sources,
                         "unknown term, wrong edition or repeated key")
                 row = self.terms[term, book]
-                location = row["location"].split(" (PDF", 1)[0]
-                definition, _, pages = location.partition(", p")
-                require(book == row["source"] and
-                        locator.replace("--", "–") == re.sub(r"^Definitions? ", "", definition) and
-                        page.replace("--", "–") == re.sub(r"^p?\. ", "", pages),
-                        "check source, definition number and page for " + term)
+                location = row["location"].split(" (PDF", 1)[0].replace("–", "--")
+                match = re.fullmatch(r"Definitions? (.+), pp?\. (\d+(?:--\d+)?)", location)
+                require(match, f"invalid indexed definition for {term} in {book}")
+                require((locator, page) == match.groups(),
+                        f"{term} in {book}: use {{{match[1]}}}{{{match[2]}}} from theory_terms.tsv")
                 if notation:
                     require(notation.startswith(r"\(") and notation.endswith(r"\)"), "expected math in Notation")
                     math_symbols(notation[2:-2], False)
@@ -810,8 +810,9 @@ class Audit:
         here = self.clause()
         if kind == "Basis":
             row = self.results.get((k, args[1]))
-            require(row and args[1] in self.book_keys and
-                    args[2].replace("~", " ") == row["locator"], f"unregistered mathematical result {args}")
+            require(row and args[1] in self.book_keys, f"unregistered result or missing book: {k}, {args[1]}")
+            require(args[2] == row["locator"],
+                    f"{k} in {args[1]}: use {row['locator']!r} from theory_results.tsv")
             self.uses[k] = self.uses.get(k, 0)+1
         elif kind == "EntryRef":
             require(k in self.labels, f"undefined A/D reference: {k}")
@@ -920,6 +921,7 @@ class Audit:
         head, tail = tex.split(template(spec))
         require(re.fullmatch(r"\\documentclass\{theorynote\}\s*\\title\{[A-Za-z0-9 ,'-]+\}\s*"
                              r"\\begin\{document\}\s*\\maketitle\s*\\tableofcontents", clean(head)),
+                "standard template check stopped before the body: "
                 "use the standard class, title, and contents without local overrides")
         title(re.search(r"\\title\{([^{}]+)\}", clean(head))[1])
         front, marker, body = clean(tail).partition(r"\MainStatements")
@@ -988,7 +990,9 @@ if __name__ == "__main__":
         manifest = json.loads(args.manifest.read_text(encoding="utf-8-sig"))
         aux = args.aux.read_text(encoding="utf-8-sig") if args.aux else None
         cls = (HOME/"template"/"theorynote.cls").read_bytes()
-        require((args.tex.parent/"theorynote.cls").read_bytes() == cls, "class differs from this release")
+        local_class = args.tex.parent/"theorynote.cls"
+        require(local_class.is_file() and local_class.read_bytes() == cls,
+                "standard template check stopped before the body: missing or modified theorynote.cls")
         require(isinstance(manifest, dict), "expected an independent manifest")
         report = audit_note(tex, manifest, aux=aux)
         review = "No audit report checked."

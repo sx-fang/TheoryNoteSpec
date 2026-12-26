@@ -9,6 +9,7 @@ import unicodedata
 import unittest
 
 import pdfplumber
+from pdfminer.pdftypes import resolve1
 
 # Exercise the class directly, independently of the example and its manifest.
 SOURCE = r"""\documentclass{theorynote}
@@ -50,6 +51,50 @@ SOURCE = r"""\documentclass{theorynote}
 
 
 class Layout(unittest.TestCase):
+    def check_landing(self, pdf, label, source_page, dest, visible_page):
+        # A PDF anchor and its aux record can agree on the wrong side of a break.
+        target = resolve1(pdf.doc.get_dest(dest.encode()))
+        view = resolve1(target["D"]) if isinstance(target, dict) else target
+        self.assertEqual(int(source_page), visible_page, label)
+        self.assertEqual(view[0].objid, pdf.pages[visible_page - 1].page_obj.pageid, label)
+
+    def test_entry_destinations_across_pages(self):
+        keys = range(1, 51)
+        members = "abcdefghijklmnopqrstuvwx"
+        source = "\n".join([
+            r"\documentclass{theorynote}\geometry{paperheight=120mm}",
+            r"\begin{document}\pagestyle{empty}\MainStatements",
+            *(rf"\Define{{item{i}}}{{x_{{{i}}} := {i}}}" for i in keys),
+            r"\clearpage\begin{assumption}{Bounds}{all-bounds}",
+            *(rf"\Suppose{{bound{k}}}{{x_{{{i}}} > 0}}" for i, k in enumerate(members, 1)),
+            r"\end{assumption}",
+            ", ".join(rf"\EntryRef{{item{i}}}" for i in keys),
+            r"\par " + ", ".join(rf"\EntryRef{{bound{k}}}" for k in members),
+            r"\end{document}",
+        ])
+        with tempfile.TemporaryDirectory() as folder:
+            path, aux = self.compile_fixture(folder, source)
+            labels = re.findall(
+                r"\\newlabel\{tn:(?:item\d+|bound[a-z])\}\{\{([^{}]+)\}\{(\d+)\}\{[^{}]*\}\{([^{}]+)\}", aux)
+            self.assertEqual(len(labels), len(keys) + len(members))
+            with pdfplumber.open(path) as pdf:
+                printed = {}
+                links = []
+                for page in pdf.pages:
+                    for number in re.findall(r"^(D\d+|A\d+\([a-z]\))\s*(?:Define|Suppose)\b",
+                                             page.extract_text(), re.M):
+                        self.assertNotIn(number, printed)
+                        printed[number] = page.page_number
+                    for link in page.annots:
+                        target = link["data"]["A"]["D"]
+                        links.append(target.decode() if isinstance(target, bytes) else target)
+                self.assertEqual(links, [dest for _, _, dest in labels])
+                for prefix in ("A", "D"):
+                    self.assertGreater(len({p for k, p in printed.items() if k.startswith(prefix)}), 1)
+                for number, page, dest in labels:
+                    with self.subTest(number=number):
+                        self.check_landing(pdf, number, page, dest, printed[number])
+
     def compile_fixture(self, folder, source, *, reject=None):
         build = Path(folder)
         shutil.copyfile(Path(__file__).with_name("theorynote.cls"), build / "theorynote.cls")
@@ -210,6 +255,9 @@ class Layout(unittest.TestCase):
         # A single title change must reach both whole-group and member references.
         title = "Uniform contraction on the metric space for the given family of self maps"
         source = source.replace("Contractive map", title)
+        # Exercise a following proof on the same page without changing the class.
+        source = source.replace(r"\Proofs", r"\let\savedclearpage\clearpage\let\clearpage\relax"
+                                r"\Proofs\let\clearpage\savedclearpage")
         with tempfile.TemporaryDirectory() as folder:
             path, aux = self.compile_fixture(folder, source)
             with pdfplumber.open(path) as pdf:
@@ -241,12 +289,17 @@ class Layout(unittest.TestCase):
                                                         link["x1"], link["bottom"])).extract_text())
                     self.assertIn(f"{number} ({name})", " ".join(" ".join(words).split()))
                 page = pdf.pages[labels["res:variation"][0] - 1]
-                start = max(w["top"] for w in page.extract_words() if w["text"] == "If") - 4
+                self.assertEqual(page.page_number, labels["zone:proofs"][0])
+                words = page.extract_words()
+                first = max(i for i, w in enumerate(words) if w["text"] == "If")
+                last = next(i for i in range(first + 1, len(words)) if words[i]["text"] == "then")
+                self.assertTrue(any(w["text"] == "By" for w in words[last+1:]))
                 keys = ("tn:space", "tn:self")
                 expected = [labels[k][1] for k in keys]
                 found = []
                 for annotation in page.annots:
-                    if annotation["top"] <= start:
+                    mid = (annotation["top"] + annotation["bottom"]) / 2
+                    if not words[first]["top"] <= mid <= words[last]["bottom"]:
                         continue
                     target = annotation["data"].get("A", {}).get("D")
                     if isinstance(target, bytes):
@@ -386,21 +439,41 @@ class Layout(unittest.TestCase):
                 self.assertEqual(set(labels), {"shared:" + k for k, _ in included})
                 self.assertEqual(len({target for _, target in labels.values()}), len(included))
                 expected = [labels["shared:" + k][1] for k, letters in included for _ in letters]
+                parts = [(k, a) for k, letters in included for a in letters]
+                zones = ("stmt",) if brief else ("stmt", "proofpart")
+                order = [(zone, k, a) for zone in zones for k, a in parts]
+                targets = {key: (page, dest) for key, page, dest in re.findall(
+                    r"\\newlabel\{((?:stmt|proofpart):[^{}]+)\}\{\{[^{}]*\}\{(\d+)\}\{[^{}]*\}\{([^{}]+)\}", aux)}
+                self.assertEqual(set(targets), {":".join(part) for part in order})
                 with pdfplumber.open(path) as pdf:
                     stars, headings, pages = [], [], []
+                    seen = 0
                     for page in pdf.pages:
                         for word in page.extract_words():
                             if word["text"] == "Premises":
                                 headings.append(page.page_number)
-                            if word["text"] != "(∗),":
+                            part = re.fullmatch(r"\(([a-z])\)", word["text"])
+                            if not part and word["text"] != "(∗),":
                                 continue
                             x = (word["x0"] + word["x1"]) / 2
                             y = (word["top"] + word["bottom"]) / 2
-                            link, = [a for a in page.annots if a["x0"] <= x <= a["x1"]
-                                     and a["top"] <= y <= a["bottom"]]
-                            target = link["data"]["A"]["D"]
-                            stars.append(target.decode() if isinstance(target, bytes) else target)
+                            links = [a["data"]["A"]["D"] for a in page.annots
+                                     if a["x0"] <= x <= a["x1"] and a["top"] <= y <= a["bottom"]]
+                            links = [d.decode() if isinstance(d, bytes) else d for d in links]
+                            if part:
+                                zone, key, letter = order[seen]
+                                seen += 1
+                                self.assertEqual(part[1], letter)
+                                label = f"{zone}:{key}:{letter}"
+                                self.check_landing(pdf, label, *targets[label], page.page_number)
+                                other = "proofpart" if zone == "stmt" else "stmt"
+                                want = [] if brief else [targets[f"{other}:{key}:{letter}"][1]]
+                                self.assertEqual(links, want, label)
+                                continue
+                            self.assertEqual(len(links), 1)
+                            stars.extend(links)
                             pages.append(page.page_number)
+                    self.assertEqual(seen, len(order))
                     text = " ".join(" ".join(p.extract_text().split()) for p in pdf.pages)
                     self.assertEqual(text.count("(∗) Premises A1(a) (Data)."), len(included))
                     self.assertEqual(text.count("(a) If (∗), then"), len(included))

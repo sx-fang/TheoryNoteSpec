@@ -6,7 +6,7 @@ import re
 import unittest
 from unittest.mock import patch
 
-from check_note import (audit_note, declaration_heads, family_indices, formula_body, formula_parts,
+from check_note import (Audit, audit_note, declaration_heads, family_indices, formula_body, formula_parts,
                         math_symbols, standalone)
 from check_premises import check_rows
 from check_proof_language import approved_terms, check_proofs, table
@@ -63,6 +63,32 @@ class TemplateChecks(unittest.TestCase):
             ("{Online text}", "{Additional hypotheses}"),
             (book, ""),
         ])
+
+    def test_definition_locator_has_one_indexed_form(self):
+        def front(term, locator, page):
+            Audit(ROOT, None).front(
+                r"\section*{Sources of definitions}\begin{sources}"
+                rf"\Source{{key}}{{{term}}}{{}}{{Klenke 2014}}{{{locator}}}{{{page}}}{{first}}"
+                r"\end{sources}\Book{Klenke 2014}{Klenke, Probability Theory, 2014.}")
+
+        canonical = "8.11(i)--(ii) and Definition 8.13"
+        front("conditional expectation", canonical, "173")
+        for bad in ("8.11(i)--(ii), 8.13", "8.11(i)--(ii)", "8.11(i)–(ii) and Definition 8.13",
+                    canonical.replace("8.13", "8.12")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError) as error:
+                front("conditional expectation", bad, "173")
+            self.assertIn("{" + canonical + "}{173}", str(error.exception))
+        front("Markov kernel", "8.25, (i) and the probability case of (ii)", "180")
+        with self.assertRaises(ValueError):
+            front("Markov kernel", "8.25(i)--(ii)", "180")
+        with self.assertRaises(ValueError):
+            front("conditional expectation", canonical, "174")
+
+    def test_unlisted_book_and_custom_preamble_stop_standard_check(self):
+        with self.assertRaisesRegex(ValueError, "unregistered source"):
+            audit_note(TEX.replace(r"\MainStatements", r"\Book{Local}{Extra}\MainStatements"), DATA)
+        with self.assertRaisesRegex(ValueError, "standard template check stopped before the body"):
+            audit_note(TEX.replace(r"\title", r"\newcommand{\Extra}{x}\title", 1), DATA)
 
     def test_declarations_and_hypotheses_share_a_numbers(self):
         note = audit_note(TEX, DATA)
@@ -367,6 +393,7 @@ class TemplateChecks(unittest.TestCase):
         tex = tex.replace(r"\ProofBy{", r"\ProofBy{" + basis + ", ", 1)
         self.assertEqual(audit_note(tex, self.axiom_manifest()).uses["Berry--Esseen"], 1)
         for bad in [tex.replace("Cor. 1", "Thm. 15.51"), tex.replace(book, ""),
+                    tex.replace("Cor. 1", "Cor.~1"), tex.replace("Cor. 1", "Corollary 1"),
                     tex.replace("page=3", "page=4")]:
             with self.assertRaises(ValueError):
                 audit_note(bad, self.axiom_manifest())

@@ -147,7 +147,7 @@ When upgrading, replace the fixed guide and class together. Check the formula ag
 
 ## Choosing a definition
 
-Follow the [rules for terms and references](../REFERENCE_RULES.md) and consult the [term index](../theory_terms.tsv). A term can have several approved editions. Use exactly one row for the sense in your note. Match its source key, definition number and printed pages. In the example the source row is
+Choose one approved edition per sense under the [reference rules](../REFERENCE_RULES.md). Copy the [term index](../theory_terms.tsv) location into the definition and printed-page fields of `\Source`. Omit only the initial `Definition` or `Definitions`, the page prefix and any PDF page annotation. Keep all qualifiers and internal wording. Write ranges with `--`. For example, Klenke's conditional expectation requires `{Klenke 2014}{8.11(i)--(ii) and Definition 8.13}{173}`. The example note uses
 
 ```tex
 \Source{metric}{metric space}{\((X, d)\)}{Lebl 2026}{7.1.1}{255}{space}
@@ -175,7 +175,7 @@ The checker tracks simple and tuple binders with `\in` or `\subseteq`, visible g
 
 Use the [worked report](audit_report.example.md) as a model. Deliver `audit_report.md` separately from the note, including when the review is incomplete. Replace all example evidence. Follow [Error and gap handling](../theory_note_spec.md#error-and-gap-handling).
 
-1. Under `## Scope` identify the source and version, coverage and exclusions, and the exact Lean status. Use the three bold labels in the example.
+1. Under `## Scope` identify the source and version, coverage and exclusions, and the exact Lean status. Under `Coverage` record the release check outcome or where it stopped. For a custom class, preamble or checker, list the differences, the checks performed, independent evidence and any remaining gaps. A project check cannot certify release compliance. Use the three bold labels in the example.
 2. Under `## Clauses` use `### key [checked]` in manifest order. Include the printed location, premises and mathematical evidence. Use `[open]` for missing arguments, `[blocked]` for unverified dependencies and `[refuted]` for disproved claims. Account for any source clause missing from the note under Findings.
 3. Under `## Findings` write `None.` only if no issue arose. Otherwise keep one numbered entry per issue, including repaired ones. Use the seven bold labels below. For `Affected` list comma-separated manifest keys for all direct and indirect uses. Write `none` only for a source issue with no corresponding clause or dependent in the note.
 
@@ -271,7 +271,7 @@ For a requested statements-only edition or a regression check, run `pdflatex -no
 
 ## Regression checks
 
-Run `python -B template/check_layout.py` from the repository root with pdfLaTeX and `pdfplumber` available. The layout tests compile temporary fixtures and a copy of the example with a longer assumption title. They check baselines, row spacing, hanging indents, punctuation, named premises in both statement sections, supplementary link targets and number-only proof references. They also check that `(*)` reaches the right list across pages and in adjacent results, and that a proof reason stays with its conclusion. The standard source checks require only Python.
+Run `python -B template/check_layout.py` from the repository root with pdfLaTeX and `pdfplumber` available. The layout tests compile temporary fixtures and a copy of the example with a longer assumption title. They check baselines, spacing, indents, punctuation, named premises, proof reasons and references. They compare printed A members, D entries and clause labels with both auxiliary page numbers and PDF destinations. They also check reciprocal clause links, `(*)` across pages and premise links with proofs on the same page. The standard source checks require only Python.
 
 1. Run `python -B -m unittest -v`. Check that the negative cases cover missing clause labels, duplicate `If` lines, inherited assumptions, ungrouped or unnamed premises, incorrect group expansion, undeclared indices, self-reference, missing proofs, cycles and invalid sources. In a temporary copy, remove `\ResultPart{b}` and verify that LaTeX stops at the second `If`.
 2. Inspect fonts, margins, headers, contents, bookmarks, parts and numbering in the PDF. Test repeated table headers, frame breaks, heading placement, the widest labels and long formulas. Check each [multiline formula](#multiline-formulas) for an isolated first row, ambiguous clause ownership or a floating or duplicate period. Check the clearance between subscripts and superscripts on consecutive lines. Rename a group once and check every reference after recompilation.

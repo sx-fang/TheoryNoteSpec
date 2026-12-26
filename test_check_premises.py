@@ -59,6 +59,41 @@ class NamedPremises(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_rows(source.replace(r'\nameref*{sd:right}',r'\nameref*{sg:shared}'),self.manifest)
 
+    def test_declarations_as_members_and_singletons(self):
+        start = r'\textbf{Suppose}'
+        for marker in (r'\textbf{Let}', r'\textbf{For}~\(n \in N\), \textbf{let}'):
+            with self.subTest(marker=marker):
+                source = self.source.replace(start + ' A.', r'\EntryFormula{' + marker + '}{A.}')
+                source = source.replace(start + ' C.', marker + ' C.')
+                self.assertEqual(check_rows(source, self.manifest), {'result':['left','right','reg']})
+                source = source.replace(r'\label{sd:right}', r'\label{sd:right}\textbf{Let}')
+                with self.assertRaises(ValueError):
+                    check_rows(source, self.manifest)
+
+    def test_intervening_definition_keeps_its_own_role(self):
+        entry = (r'\begin{list}\refstepcounter{logicentry}\label{sd:item}'
+                 r'\textbf{Define} X.\end{list}')
+        mark = r'\begin{list}' + '\n' + r'\refstepcounter{condition}\label{sd:right}'
+        source = self.source.replace(mark, entry + mark).replace(r'\textbf{Suppose} A.', r'\textbf{Let} A.')
+        self.groups[0]['entries'] = ['left', 'item', 'right']
+        self.assertEqual(check_rows(source, self.manifest), {'result':['left','right','reg']})
+        for bad in (r'\textbf{Let}', r'\textbf{Suppose}', r'\textbf{For} \(i\in I\), \textbf{let}'):
+            with self.subTest(marker=bad), self.assertRaises(ValueError):
+                check_rows(source.replace(r'\textbf{Define}', bad), self.manifest)
+
+    def test_incomplete_or_conflicting_declaration_markers(self):
+        for bad in (r'\textbf{For}', r'\textbf{let}', r'\textbf{For} \(\), \textbf{let}',
+                    r'\textbf{For} \(i\in I\) \textbf{let}', r'\textbf{Let}\textbf{Suppose}',
+                    r'\textbf{Define}', r'\textbf{Let}\textbf{Define}'):
+            with self.subTest(marker=bad), self.assertRaises(ValueError):
+                check_rows(self.source.replace(r'\textbf{Suppose}', bad, 1), self.manifest)
+
+    def test_grouped_manifest_rejects_unregistered_data(self):
+        for marker in (r'\textbf{Let}', r'\textbf{For} \(i\in I\), \textbf{let}', r'\textbf{Suppose}'):
+            entry = r'\begin{list}\refstepcounter{logicentry}\label{sd:orphan}' + marker + r' X.\end{list}'
+            with self.subTest(marker=marker), self.assertRaisesRegex(ValueError, 'outside its registered group'):
+                check_rows(self.source.replace(r'\begin{theorem}', entry + r'\begin{theorem}'), self.manifest)
+
     def test_natural_breaks(self):
         # Source formatting may change, but the output must be a single flowing paragraph.
         expected = check_rows(self.source, self.manifest)

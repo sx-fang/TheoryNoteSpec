@@ -10,7 +10,7 @@ If the exact source is unavailable, state the conditions explicitly or prove the
 
 ## Sources of definitions
 
-Reserve the table for definitions. Combine singular and plural forms in one row per sense. Sort whole rows by displayed `Term`, ignoring case. Give the edition key, every required definition number and relevant subclauses, printed pages and first use. No page, section, equation or theorem number replaces a definition number. Link the row and first use both ways. Use `\Term` for the linked predicate. Include author, title, edition and year in the note.
+Reserve the table for definitions. Combine singular and plural forms in one row per sense. Sort rows by `Term`, ignoring case. Give the edition key, [exact indexed wording](template/README.md#choosing-a-definition) of the definition numbers and subclauses, printed pages and first use. No page, section, equation or theorem number replaces a definition number. Link the row and first use both ways. Use `\Term` for the linked predicate. Include author, title, edition and year in the note.
 
 Keep `Notation` on the same row. Use only unambiguous standard notation tied to that registered numbered definition. Letters are placeholders. Keep the note’s assumptions, definitions, calculations and examples outside the table. Declare actual objects, domains and parameters in the body.
 
@@ -22,7 +22,7 @@ Keep `Notation` on the same row. Use only unambiguous standard notation tied to 
 
 ## Results and models
 
-For each standard result cite its short name, source key, number and relevant parts as recorded in the [result index](theory_results.tsv). Locate models, schemes and transition laws by section, formula or result. Distinguish source claims from estimates proved in the note.
+Use only the release indices. Copy each standard result's short name, source key and locator verbatim from the [result index](theory_results.tsv). Locate models, schemes and transition laws by section, formula or result. Distinguish source claims from estimates proved in the note.
 
 Before registering a result, verify its hypotheses and conclusion in the correct edition. Preserve result type and printed page. Sort by short name ignoring case.
 

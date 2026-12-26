@@ -20,6 +20,24 @@ def compare(name, actual, expected):
         raise ValueError(f'{name}: expected {expected}, found {actual}')
 
 
+# The label-based format spells out the two halves of a family declaration.
+# Count the complete marker once. A stray For or let is never a premise.
+_MARKER = re.compile(r'\\textbf\{(Let|For|let|Suppose|Define)\}')
+
+
+def entry_role(head, label):
+    markers = list(_MARKER.finditer(head))
+    words = [m[1] for m in markers]
+    if words == ['For', 'let']:
+        middle = head[markers[0].end():markers[1].start()]
+        indices = re.fullmatch(r'[\s~]*\\\((.*?)\\\)\s*,[\s~]*', middle, re.S)
+        if indices and indices[1].strip():
+            return 'ForLet'
+    if len(words) == 1 and words[0] in ('Let', 'Suppose', 'Define'):
+        return words[0]
+    raise ValueError('missing, malformed or repeated entry type for ' + label)
+
+
 def check_separation(tex):
     """Require assumption and result environments to be disjoint, including subparts."""
     results = {'theorem', 'corollary', 'lemma', 'proposition', 'counterexample',
@@ -84,13 +102,14 @@ def check_frames(tex, groups):
         compare(name+' contents',re.findall(r'\\label\{sd:([\w:-]+)\}',body),ids)
         if not ids or ids[0]!=parts[0] or ids[-1]!=parts[-1]:
             raise ValueError('an assumption must start and end with a premise: '+name)
-        compare(name+' premises',[key for key,content in items if r'\textbf{Suppose}' in content],parts)
-        if body.count(r'\textbf{Suppose}')!=len(parts) or body.count(r'\textbf{Define}')!=len(ids)-len(parts):
+        compare(name+' premises', [key for key, content in items
+                                   if entry_role(content, key) != 'Define'], parts)
+        if _MARKER.findall(body) != [word for _, content in items for word in _MARKER.findall(content)]:
             raise ValueError('unregistered entry inside group: '+name)
         heading = r'\textbf{Assumption (\nameref*{' + label + r'})}'
         if (body.count(heading) != 1 or body.count(r'\textbf{Assumption') != 1 or
                 body.count(r'\nameref*{') != 1 or r'\label{' + label + '}' not in body or
-                not body.index(r'\label{' + label + '}') < body.index(heading) < body.index(r'\textbf{Suppose}')):
+                not body.index(r'\label{' + label + '}') < body.index(heading) < _MARKER.search(body).start()):
             raise ValueError('the heading must read its own label: ' + name)
     return names
 
@@ -146,6 +165,7 @@ def group_index(tex, groups, *, names=None):
         positions[label] = m.start()
         body = tex[m.end():matches[i+1].start() if i+1 < len(matches) else len(tex)]
         head = body.split(r'\end{list}',1)[0]
+        role = entry_role(head, label) if kind == 'sd' else None
         if pending:
             between = tex[matches[i-1].end():m.start()]
             if re.search(r'\\(?:section|subsection|subsubsection|(?:begin|end)\{(?:theorem|lemma|corollary|proposition)\}|label\{pt:|textbf\{(?:If|Then)\})',between):
@@ -153,11 +173,11 @@ def group_index(tex, groups, *, names=None):
         if counter == 'condition':
             if kind != 'sd' or not pending or key != pending.pop(0):
                 raise ValueError('incorrect group member: ' + key)
-            if r'\textbf{Suppose}' not in head or r'\textbf{Define}' in head:
+            if role == 'Define':
                 raise ValueError('a group member must be a premise: ' + key)
             continue
-        if kind == 'sd' and r'\textbf{Define}' in head:
-            if key in all_members or r'\textbf{Suppose}' in head:
+        if role == 'Define':
+            if key in all_members:
                 raise ValueError('a definition is not a premise: ' + key)
             continue
         if pending:
@@ -167,7 +187,8 @@ def group_index(tex, groups, *, names=None):
                 raise ValueError('unregistered group: ' + key)
             g = labels[label]
             titles = re.findall(r'\\textbf\{([A-Za-z][A-Za-z ()-]*)\}',head)
-            if titles != (['Suppose'] if kind == 'sd' else []):
+            expected = ['For', 'let'] if role == 'ForLet' else [role] if role else []
+            if titles != expected:
                 raise ValueError('wrong group heading: ' + key)
             found.append(key)
             if kind == 'sg':
@@ -175,9 +196,10 @@ def group_index(tex, groups, *, names=None):
                 if not re.search(r'\\setcounter\{parententry\}\{\\value\{logicentry\}\}\s*'
                                  r'\\setcounter\{condition\}\{0\}',head):
                     raise ValueError('missing group counter setup: ' + key)
-        elif key in all_members or r'\textbf{Suppose}' not in head:
-            raise ValueError('invalid premise: ' + key)
+        elif groups:
+            raise ValueError('premise outside its registered group: ' + key)
         else:
+            # Earlier manifests with no named groups use individual A labels.
             members[label] = [key]
     if pending:
         raise ValueError('incomplete group: ' + current)
@@ -230,12 +252,7 @@ def check_prefixes(tex):
         counter, label = entry.groups()
         stop = entries[i+1].start() if i+1 < len(entries) else len(tex)
         head = tex[entry.end():stop].split(r'\end{list}', 1)[0]
-        if label.startswith('sg:') or r'\textbf{Suppose}' in head:
-            kinds[label] = 'A'
-        elif r'\textbf{Define}' in head:
-            kinds[label] = 'D'
-        else:
-            raise ValueError('missing entry type for ' + label)
+        kinds[label] = 'D' if label.startswith('sd:') and entry_role(head, label) == 'Define' else 'A'
         number = 'thecondition' if counter == 'condition' else 'arabic{logicentry}'
         if explicit and marker.findall(head) != [(kinds[label], number)]:
             raise ValueError('wrong number or prefix at ' + label)
