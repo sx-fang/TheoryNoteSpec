@@ -25,7 +25,7 @@ Use `fixed` in the premise list when both members are needed. Use `point` alone 
 
 To migrate a former standalone A entry, wrap it in a named group with the same key, add that group to the manifest and verify that clause dependencies are unchanged. When migrating a mixed `\Suppose`, move the free data into `\Let` or `\ForLet`. Keep the original domains, quantifier order and witness dependencies. Update references, the manifest and the audit after splitting the entry.
 
-Write `\Let{space}{(X, d)\ \Term{metric}{be a metric space}}` for the typed pair in A1. Use `is` or `are` when asserting a property. The checker accepts `\in`, `\subseteq`, `\colon ... \to`, a registered type or the bare set declaration in [Rule 6](../theory_note_spec.md#6-controlled-language-and-standard-terms).
+Write `\Let{space}{(X, d)\ \Term{metric}{be a metric space}}` for the typed pair in A1. Use `is` or `are` when asserting a property. The checker accepts `\in`, `\subseteq`, `\colon ... \to`, a registered type or the bare set declaration in [Controlled language](../theory_note_spec.md#controlled-language).
 
 ### Indexed families
 
@@ -139,7 +139,7 @@ Use `\FormulaParts{shared prefix}{parts}` in place of `\FormulaRows` when one en
   \FormulaPart{c}{\forall t \in \mathbb{R} \colon h(x,t) := t\,f(x)}}}
 ```
 
-The prefix binds `x` in all three parts. Only (c) binds `t`. For an early end within a part, use paired logical brackets as in [Rule 3](../theory_note_spec.md#3-quantifiers-and-scope). Keep a shared existential witness in the prefix. Do not move its quantifier into each part. Separate independent results with `\ResultPart` and independent premises with their own assumption keys.
+The prefix binds `x` in all three parts. Only (c) binds `t`. For an early end within a part, use paired logical brackets as in [Quantifiers and scope](../theory_note_spec.md#quantifiers-and-scope). Keep a shared existential witness in the prefix. Do not move its quantifier into each part. Separate independent results with `\ResultPart` and independent premises with their own assumption keys.
 
 Start the parts at `a` and proceed in order. The class measures the widest marker, aligns the markers on the left, indents every continuation to the first symbol of its part and adds extra space between parts. It supplies the separating commas and final period. Use `\\` within a part. Do not enter the marker text or pad the rows. Cite the whole definition with `\EntryRef{transforms}` or link to (b) with `\EntryRef{transforms:b}`. A part uses the parent definition's prerequisites.
 
@@ -147,7 +147,7 @@ When upgrading, replace the fixed guide and class together. Check the formula ag
 
 ## Choosing a definition
 
-Consult the [term index](../theory_terms.tsv). A term can have several approved editions. Use exactly one row for the sense in your note. Match its source key, definition number and printed pages. In the example the source row is
+Follow the [rules for terms and references](../REFERENCE_RULES.md) and consult the [term index](../theory_terms.tsv). A term can have several approved editions. Use exactly one row for the sense in your note. Match its source key, definition number and printed pages. In the example the source row is
 
 ```tex
 \Source{metric}{metric space}{\((X, d)\)}{Lebl 2026}{7.1.1}{255}{space}

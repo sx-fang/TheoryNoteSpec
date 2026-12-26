@@ -2,7 +2,7 @@
 
 You can run the checker, compile the example and read its proof offline. To check the mathematics, start with the formulas below. The links open pages on authors' and universities' sites or a public preprint. No third-party files are bundled or fetched by the checker.
 
-**Two alternative citations are registered.** The [term index](theory_terms.tsv) accepts Lebl for metric spaces, and the [result index](theory_results.tsv) accepts Shevtsova for the i.i.d. Berry–Esseen bound. The earlier entries remain available. Every other link below is a reading aid. A related result may require stronger hypotheses, use different conventions or give a weaker constant. Verify the instance before using it. Either prove the required statement in the note or register a checked source under [Rules 7–11](theory_note_spec.md#7-checking-a-registered-source).
+**Two alternative citations are registered.** The [term index](theory_terms.tsv) accepts Lebl for metric spaces, and the [result index](theory_results.tsv) accepts Shevtsova for the i.i.d. Berry–Esseen bound. The earlier entries remain available. Every other link below is a reading aid. A related result may require stronger hypotheses, use different conventions or give a weaker constant. Verify the instance before using it. Either prove the required statement in the note or register a checked source under the [rules for terms and references](REFERENCE_RULES.md).
 
 ## Metric axioms
 
