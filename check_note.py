@@ -190,7 +190,7 @@ def formula_body(expr, where, *, aligned=False, part=False):
     final = expr.removesuffix(r"\end{cases}").rstrip()
     require(not re.search(r"(?<!\\right)(?<!\\left)\.$", final),
             f"{where}: remove the final period supplied by the class")
-    stack, start = [], 0
+    stack, start, rows = [], 0, []
     for token in re.finditer(r"\\(begin|end)\{([A-Za-z*]+)\}|\\ClauseBreak\b|\\\\|&|\\.", expr):
         kind, env = token.groups()
         if kind == "begin":
@@ -205,14 +205,15 @@ def formula_body(expr, where, *, aligned=False, part=False):
             require(not stack, f"{where}: ClauseBreak belongs between outer rows")
             require(not part or token[0] != r"\ClauseBreak", f"{where}: use ordinary breaks within a part")
             require(wrapper or aligned or part, f"{where}: use FormulaRows for a multiline formula")
-            require(expr[start:token.start()].replace("&", "").strip(), f"{where}: empty row")
+            rows.append((start, token.start()))
             require(not expr[token.end():].lstrip().startswith(("[", "*")), f"{where}: custom row spacing")
             start = token.end()
     require(not stack, f"{where}: unclosed math environment")
-    require(expr[start:].replace("&", "").strip(), f"{where}: empty final row")
+    rows.append((start, len(expr)))
     require(not wrapper or start, f"{where}: FormulaRows needs at least two rows")
     require(not expr.endswith("&"), f"{where}: empty final alignment cell")
-    return re.sub(r"\\ClauseBreak\b", " ", expr)
+    check_logic_rows(expr, rows, where)
+    return re.sub(r"\\(?:ClauseBreak|LogicIndent)\b", " ", expr)
 
 
 OPEN = {"(": ")", "[": "]", r"\{": r"\}", r"\lbrace": r"\rbrace"}
@@ -222,12 +223,21 @@ CONNECTIVES = {r"\land", r"\lor", r"\wedge", r"\vee", r"\implies", r"\iff",
 SET_HEAD = re.compile(r"\s*" + VARIABLES + r"\s*\\(?:in|subseteq|colon)\b")
 
 
-def logical_groups(expr):
+def logical_groups(expr, *, split_cells=False):
     """Yield each visible group with just its own tokens. TeX braces are invisible."""
     stack = [("", 0, [])]
-    for token in re.finditer(r"\\[A-Za-z]+|\\.|[][(),|=<>]", expr):
+    for token in re.finditer(r"\\[A-Za-z]+|\\.|[][(),|=<>&]", expr):
         mark = token[0]
-        if mark in OPEN:
+        # A cases/matrix cell is a separate formula for layout review only.
+        # Never split binding ranges at line breaks or alignment marks.
+        if split_cells and mark == r"\begin":
+            stack.append((mark, token.end(), []))
+        elif split_cells and stack[-1][0] == r"\begin" and mark in {"&", r"\\", r"\end"}:
+            opening, start, inside = stack.pop()
+            yield opening, start, token.start(), inside
+            if mark != r"\end":
+                stack.append((opening, token.end(), []))
+        elif mark in OPEN:
             stack.append((mark, token.end(), []))
         elif mark in OPEN.values():
             require(len(stack) > 1, f"unmatched delimiter {mark}")
@@ -236,9 +246,9 @@ def logical_groups(expr):
             interval = (opening in "([" and mark in ")]" and
                         any(t[0] == "," for t in inside) and
                         not any(t[0] in QUANTIFIERS for t in inside))
-            require(OPEN[opening] == mark or interval, "mismatched logical delimiters")
+            require(OPEN.get(opening) == mark or interval, "mismatched logical delimiters")
             yield opening, start, token.start(), inside
-        else:
+        elif mark != "&":
             stack[-1][2].append(token)
     require(len(stack) == 1, "unclosed logical delimiter")
     yield "", 0, len(expr), stack[0][2]
@@ -246,6 +256,51 @@ def logical_groups(expr):
 
 ARROWS = {r"\implies", r"\Longrightarrow", r"\Rightarrow", r"\Longleftarrow",
           r"\Longleftrightarrow", r"\iff", r"\longleftrightarrow"}
+AND = {r"\land", r"\wedge"}
+OR = {r"\lor", r"\vee"}
+ROW_PREFIX = re.compile(r"\s*&?\s*((?:\\LogicIndent\b\s*)*)")
+
+
+def check_logic_rows(expr, rows, where):
+    """Check visible grouping independently of line breaks and indentation."""
+    levels = {}
+    for start, stop in rows:
+        lead = ROW_PREFIX.match(expr, start, stop)
+        level = lead[1].count(r"\LogicIndent")
+        body = expr[lead.end():stop]
+        require((start or not level) and r"\LogicIndent" not in body,
+                f"{where}: LogicIndent belongs at the start of a continuation")
+        visible = strip_layout(body).replace("{}", "").strip()
+        require(visible, f"{where}: empty formula row")
+        require(not re.search(r"\\(?:land|lor|wedge|vee)$", visible),
+                f"{where}: break before the connective")
+        levels[lead.end()] = level
+
+    for _, start, _, tokens in logical_groups(expr, split_cells=True):
+        signs = {t[0] for t in tokens}
+        if not signs & (AND | OR):
+            continue
+        require(not signs & ARROWS and not (signs & AND and signs & OR),
+                f"{where}: use visible brackets to group mixed connectives")
+        # A prefix before all operands may bind one shared witness. A binder
+        # inside a later operand must stay inside that operand's brackets.
+        first = next(t for t in tokens if t[0] in AND | OR)
+        prefix_end = max((t.end() for t in tokens if t[0] == r"\colon" and t.start() < first.start()),
+                         default=start)
+        indents = set()
+        # Compare the first operand too if it begins a row of its own.
+        for pos, level in levels.items():
+            if prefix_end <= pos < first.start() and not strip_layout(expr[prefix_end:pos]):
+                indents.add(level)
+        for t in tokens:
+            if t[0] in AND | OR:
+                if t.start() in levels:
+                    indents.add(levels[t.start()])
+            elif t.start() > first.start() and t[0] in QUANTIFIERS:
+                raise ValueError(f"{where}: bracket the independently quantified operand")
+        require(len(indents) <= 1, f"{where}: align connectives at the same logical level")
+
+
 RELATION = re.compile(
     r"[=<>]|\\(?:in|notin|ne|neq|leq?|geq?|prec|succ|preceq|succeq|sim|approx|equiv|"
     r"subset(?:eq|neq)?|supset(?:eq|neq)?|models|perp|to|xrightarrow|longrightarrow|"
@@ -436,7 +491,7 @@ def declaration_heads(expr, where, indices=frozenset()):
 
 
 def strip_layout(expr):
-    return re.sub(r"\\(?:quad|qquad|ClauseBreak)\b|\\[\\ ,;:!]|&", " ", expr).strip()
+    return re.sub(r"\\(?:quad|qquad|ClauseBreak|LogicIndent)\b|\\[\\ ,;:!]|&", " ", expr).strip()
 
 
 def math_symbols(expr, strict, *, rhs_only=False):
@@ -477,6 +532,7 @@ class Audit:
         self.books = entries_by(table(self.folder, "sources"), "source")
         self.sources, self.book_keys, self.term_use = {}, set(), {}
         self.entries, self.groups, self.symbols, self.labels = {}, {}, {}, {}
+        self.readers = {}
         self.conditions, self.order, self.scope = {}, {}, {}
         self.clauses, self.proofs, self.equations = {}, {}, {}
         self.shared = {}
@@ -607,6 +663,9 @@ class Audit:
                 missing = self.conditions[self.symbols[sym]] - active
                 require(not missing, f"{where}: {sym} needs {sorted(missing)}")
             return
+        # Count statement sites, not raw occurrences or proof-local names.
+        for sym in free & self.symbols.keys():
+            self.readers.setdefault(sym, []).append(where)
         if active is None:
             record = self.manifest["entries"][where]
             new = record["introduces"]
@@ -637,6 +696,23 @@ class Audit:
             require(free <= self.symbols.keys(), f"{where}: undeclared {sorted(free-self.symbols.keys())}")
             used = set().union(*(self.conditions[self.symbols[s]] for s in free))
             require(used <= active, f"{where}: missing conditions {sorted(used-active)}")
+
+    def usage_lines(self):
+        """Evidence for expansion and local binding, never a frequency cutoff."""
+        yield "Statement symbols and direct uses (entry or clause keys)"
+        for symbol, key in self.symbols.items():
+            sites = ", ".join(self.readers.get(symbol, ())) or "-"
+            yield f"{self.labels[key][0]} {key} {symbol} -> {sites}"
+        yield "Declared data and clauses requiring them (expanded premises)"
+        for group, record in self.groups.items():
+            members = record["members"]
+            data_only = all(self.entries[m] != "Suppose" for m in members)
+            for m in members:
+                if self.entries[m] == "Suppose":
+                    continue
+                clauses = [k for k, c in self.clauses.items() if m in c["premises"]]
+                kind = " (data only)" if data_only else ""
+                yield f"{self.labels[m][0]} {group}{kind} {m} -> {', '.join(clauses) or '-'}"
 
     def declare(self, c):
         name, expr = c.args[0], c.args[-1]
@@ -983,6 +1059,7 @@ if __name__ == "__main__":
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--aux", type=Path)
     parser.add_argument("--audit", type=Path, help="check the separate Markdown audit for final review")
+    parser.add_argument("--usage", action="store_true", help="list statement uses and expanded data dependencies")
     parser.add_argument("--export", type=Path, help="new, self-contained TeX file with the MIT notice")
     args = parser.parse_args()
     try:
@@ -1003,6 +1080,8 @@ if __name__ == "__main__":
             exported = standalone(tex, cls.decode("utf-8"))
             with args.export.open("x", encoding="utf-8", newline="\n") as stream:
                 stream.write(exported)
+        if args.usage:
+            print("\n".join(report.usage_lines()))
         print(f"PASS {len(report.scope)} results, {len(report.clauses)} clauses, "
               f"{report.printed_count} printed A references, {report.star_count} (*) links, "
               f"{sum(len(v['premises']) for v in report.clauses.values())} expanded premises. "

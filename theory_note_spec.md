@@ -18,7 +18,7 @@ Start with the title, hierarchical contents, [fixed reading guide](#fixed-readin
 
 Declare or define each custom symbol once, before use. Preserve its meaning through the proofs. Distinguish fixed data, quantified variables, operator-bound variables and labels. Give each symbol a unique interpretation at every use. Check base symbols, subscripts, superscripts, accents, powers, inverses, inverse images, transposes, argument positions, function spaces and the structures operators require. For example, $U^\circ$ needs an ambient topology and $\nabla f(x) := Df(x)^\top$ needs a definition of $D$.
 
-Introduce shared data just before first use. Place each definition as close as possible to its first mathematical use, even in an assumption or another definition. Move it past unrelated material while preserving dependencies, scope and necessary grouping. You may group standard notation introduced together. Always specify data, domain restrictions and boundary conventions.
+Put shared data just before first use. Move definitions past unrelated material as close as possible to first mathematical use, even in assumptions or definitions. Preserve scope, dependencies and necessary grouping. You may introduce standard notation together. Specify data, domain restrictions and boundary conventions.
 
 Use $:=$ for definitions and $=$ for assertions. Specify each map's domain, codomain and parameter dependence. Give all branches of a recursive or piecewise definition together. Check coverage, agreement on overlaps, initial values, empty index sets and zeroth powers. Obtain special cases by substitution. Extend only to uncovered cases and prove compatibility.
 
@@ -38,13 +38,13 @@ Write $\mathbb E[\cdot]$ and $\mathbb E[Y\mid\mathcal G]$ without subscripts. Co
 
 ### Quantifiers and scope
 
-Bind every parameter and index by declaration, quantifier or operator. Specify index sets for finite families and sequences. Start pointwise claims and definitions with $\forall n\in I\colon$ and existence claims with $\exists n\in I\colon$. Never append ranges. Retain sum and integral binders. Specify limit direction and mode, and the measure and parameter dependence of exceptional sets for almost-everywhere claims.
+Bind all parameters and indices by declaration, quantifier or operator. Give index sets for sequences and finite families. Prefix pointwise claims and definitions with $\forall n\in I\colon$, existence claims with $\exists n\in I\colon$. Never append ranges. Keep sum and integral binders. Give limit direction and mode. For a.e. claims give the measure and parameter dependence of exceptional sets.
 
-Read prefixes left to right. Earlier variables may occur in later domains. Each scope runs from the colon to the end of the innermost entry, clause, logical group or set predicate. Commas, connectives and layout never close a scope. Use paired logical brackets to close it early. For empty $X$, $[\forall x\in X\colon P(x)]\land Q$ reduces to $Q$, whereas $\forall x\in X\colon P(x)\land Q$ is true.
+Read prefixes left to right. Later domains may depend on earlier variables. Scope runs from the colon to the end of the innermost entry, clause, logical group or set predicate. Only paired logical brackets end it early, never commas, connectives or layout. For empty $X$, $[\forall x\in X\colon P(x)]\land Q$ reduces to $Q$ but $\forall x\in X\colon P(x)\land Q$ is true.
 
-Use explicit connectives whenever juxtaposition could obscure the logic. Restrict by $\forall x\in\{y\in X\mid P(y)\}\colon Q(x)$ or $\forall x\in X\colon P(x)\Longrightarrow Q(x)$. Commas cannot restrict domains and definitions cannot serve as antecedents. Bind variables separately in independent definitions. Replace a formula by a set construction or inclusion only after checking equivalence, definedness, full scope and empty domains. Preserve quantifier order and witness dependencies.
+Use explicit connectives to avoid ambiguity. In statements and proofs, bracket independently quantified operands and mixed connectives. Short forms may stay inline. If wrapping, break before $\land$ or $\lor$, align equal levels and indent nested ones. Restrict by $\forall x\in\{y\in X\mid P(y)\}\colon Q(x)$ or $\forall x\in X\colon P(x)\Longrightarrow Q(x)$, never by commas. Definitions cannot be antecedents. Bind variables separately in independent definitions. Set rewrites must preserve equivalence, definedness, scope, quantifier order and witness dependencies even on empty domains.
 
-Within a joint conclusion, prefer [labelled parts](template/README.md#labelled-formula-parts) for conjuncts with different mathematical roles or local quantifiers. A common prefix governs all parts. Keep shared witnesses under one existential quantifier. Bind only the necessary local variables in each part. Their scope ends there at the latest. Preserve quantifier order, witness dependencies and equivalence even on empty domains.
+For joint conclusions prefer [labelled parts](template/README.md#labelled-formula-parts) for distinct roles or local quantifiers. Common prefixes bind all parts. Keep shared witnesses under one existential. Bind only needed locals, each confined to its part. Preserve equivalence, quantifier order and dependencies even on empty domains.
 
 ### Controlled language
 
@@ -73,7 +73,7 @@ Give each entry one top-level role. Keep branches, recursion and continuations o
 
 A common type also permits `Let` $(x_i)_{i\in I}\in X^I$ or `Let` $x\colon I\to X$. Reserve `For` for the complete construction. Never put a quantifier directly after `Let`. Use `Suppose` for quantified conditions and `Define` for pointwise definitions. Pointwise existence $\forall i\in I\colon\exists x\in X_i\colon P(i,x)$ supplies no named family. Never replace it with given choices.
 
-**Groups.** In both statement parts put each `Let`, `For …, let` and `Suppose` in exactly one named assumption group before use. Both data and hypotheses count as premises. Group by object, scope and use. Membership declares a new object but constrains an existing one. Separate extra conditions such as nonemptiness from types. Never hide an independent condition in a narrower type or group unrelated conditions to shorten references.
+**Groups.** In both parts put each `Let`, `For …, let` and `Suppose` in exactly one named group before use. Data and hypotheses are premises. Prefer local quantifiers for parameters confined to one result or definition. Preserve scope, order and dependencies. Group related data and conditions by object, scope and use. Avoid isolating simple parameters. Membership declares new objects or constrains existing ones. Keep extra conditions such as nonemptiness outside types. Never hide conditions in types or combine unrelated premises for brevity.
 
 Give each group a short descriptive title, one box and one A number. A singleton uses that number alone. Multiple members take one level of letters. Only necessary definitions may intervene, each with its own D number and no change to lettering. Never nest assumption and result boxes.
 
@@ -134,11 +134,11 @@ $$
 
 Show that the new hypotheses are no stronger. Prove the replacement. Give an explicit substitution or argument recovering the original conclusion without citing it. For equivalence, repeat the checks with the two formulations exchanged. Use only the premises each clause needs. Never borrow another clause's extra assumptions. If any check fails, follow [error and gap handling](#error-and-gap-handling) before replacement.
 
-**Concision.** Compare formulations in the same application. Reduce what readers must identify, check and look up while preserving all mathematical content. Fewer pages, labels or references alone do not establish simplification.
+**Concision.** Compare formulations for the same use. Reduce what readers identify, check and look up without loss. Fewer pages, labels or references alone do not suffice.
 
 - **Results.** Test what independent use disappears upon removal. Merge only where one result covers the other on its original domain. Retain uncovered cases and hypotheses.
 - **Assumptions.** Expand groups. Try removing or weakening each condition. Move derivable conditions into the proof. Compare displayed references and expanded conditions separately.
-- **Definitions.** Trace back to data. Compare distinct definition counts and longest chains. Eliminate aliases. Expand one-use notation unless this obscures scope or repeats a long expression.
+- **Definitions.** Trace to data. Compare distinct definition counts and longest chains. Remove aliases. Compare each symbol with its expansion in use. Write short, clear expressions directly even if repeated. Use names only for substantial simplification, structure or clearer scope. Expand one-use notation unless this obscures scope or repeats a long expression.
 - **Estimates.** Seek cancellation before absolute values, suprema or separate estimates. When eliminating parameters, check domains, endpoints and attainment. For identical inputs never increase upper bounds or decrease lower bounds.
 
 Recheck every affected clause after changes in formulation or order. Record where each original result went and why it is preserved.
@@ -172,10 +172,10 @@ Use the [documented commands](template/README.md#commands) and stable keys linki
 
 ### Final review
 
-Review each main result backwards without its proof. Independently trace the premises through its proof. Maintain an independently derived [manifest](template/README.md#independent-manifest). In the [audit report](template/README.md#mathematical-audit) cover every main and supplementary clause, even without findings. Give evidence, unresolved issues and the first unproved assertion where applicable. Use existing manifest entries and checker output as evidence where sufficient. Give derivations for mathematical implications.
+Review each main result backwards without proofs. Trace proof premises independently. Maintain an independently derived [manifest](template/README.md#independent-manifest). [Audit](template/README.md#mathematical-audit) all main and supplementary clauses, even without findings. Give evidence, open issues and the first unproved assertion if any. Reuse adequate manifest and checker evidence. Derive mathematical implications.
 
 - **Independence.** Using only main statements, recover arbitrary data, witnesses, permitted dependencies and each conclusion's scope. Identify a main clause needing each main A member and D entry directly or indirectly. Record original cases, constants, shared witnesses and new locations.
-- **Scope.** Remove line breaks, indentation and extra spacing. Every logical structure and quantifier scope must remain unique. Recombine split conclusions under shared prefixes and compare with the original, including empty domains and witness dependencies.
+- **Scope.** Ignore breaks, indentation and spacing. Require unambiguous logic and quantifier scopes. Recombine split conclusions under shared prefixes and compare with the original, including empty domains and witness dependencies.
 - **Symbols.** In both statement parts record introductions, each defined symbol's first use, free and bound occurrences, domains and dependencies. Trace definitions, clauses and formulas to premises. Check indices, fixed parameters, integration variables, endpoints, self-reference, out-of-domain calls and cycles.
 - **Premises.** Check unique group membership and displayed names. Expand groups and `(*)`. Compare each restored clause with independently derived premises and proof uses. Check exact intersections, omissions, redundancy, leakage and duplicate `If` lines. Count printed A references, star links and expanded member uses separately. Hide other clauses and check clarity across pages.
 - **Proofs.** Verify each `Since` fact independently, confirm each `By` reference applies and check every `Then` is immediate. Check inference directions, discharge of local assumptions, exact conclusions and reciprocal links for each clause. Supplementary citations must introduce no unlisted premises.

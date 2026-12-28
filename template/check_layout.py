@@ -328,6 +328,43 @@ class Layout(unittest.TestCase):
             with self.subTest(body=body), tempfile.TemporaryDirectory() as folder:
                 self.compile_fixture(folder, start + body + r"\end{document}", reject=error)
 
+    def test_nested_logic_rows(self):
+        source = r"""\documentclass{theorynote}
+\begin{document}
+\pagestyle{empty}\MainStatements
+\begin{assumption}{Signs}{data}
+  \Let{maps}{f,g\colon\mathbb{R}\to\mathbb{R}}
+  \Suppose{signs}{\FormulaRows{\forall x\in\mathbb{R}\colon\\
+    \LogicIndent [f(x)>0\Longrightarrow g(x)>0]\\
+    \LogicIndent \land [f(x)<0\Longrightarrow\\
+    \LogicIndent\LogicIndent g(x)<0]}}
+\end{assumption}
+\begin{lemma}{Products}{product}
+  \Premises{data}\Conclusion[product-bound]{\forall x\in\mathbb{R}\colon f(x)g(x)\ge0}
+\end{lemma}
+\Proofs\MainProofs
+\begin{noteproof}{product}
+  \ProofByDisplay{\EntryRef{signs}}{\FormulaRows{\forall x\in\mathbb{R}\colon\\
+    \LogicIndent [f(x)=0]\\
+    \LogicIndent \lor [f(x)g(x)>0]}}
+  \ProofLine{Then}{\EqRef{product-bound}}
+\end{noteproof}\end{document}
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            file, _ = self.compile_fixture(folder, source)
+            with pdfplumber.open(file) as pdf:
+                self.assertEqual(len(pdf.pages), 2)
+                for page, sign in zip(pdf.pages, ("∧", "∨")):
+                    rows = self.baselines(page.chars)
+                    origin = next(c["x0"] for _, row in rows for c in row if c["text"] == "∀")
+                    left, = [row[0]["x0"] for line, row in rows if line.startswith("[f")]
+                    peer, = [row[0]["x0"] for line, row in rows if line.startswith(sign)]
+                    self.assertAlmostEqual(left, peer, delta=0.6)
+                    self.assertGreater(left - origin, 6)
+                    if sign == "∧":
+                        child, = [row[0]["x0"] for line, row in rows if line.startswith("g(x)")]
+                        self.assertAlmostEqual(child - left, left - origin, delta=0.6)
+
     def test_proof_reasons(self):
         source = r"""\documentclass{theorynote}
 \geometry{paperheight=120mm}

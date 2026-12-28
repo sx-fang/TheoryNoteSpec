@@ -713,6 +713,91 @@ class TemplateChecks(unittest.TestCase):
                     body = formula_body(r"\FormulaRows{" + body + "}", "example")
                 self.assertEqual(math_symbols(body, True), {"P", "Q", "X"})
 
+    def test_logical_boundaries_in_statements_and_proofs(self):
+        # The two bracketings can have different truth values. Never guess one.
+        for old in (r"d(T(x), T(y)) \le q\,d(x, y)", "r(p) = 0"):
+            for body in (r"[q<1\land q\ge0]\Longrightarrow q<2",
+                         r"q<1\Longrightarrow[q\ge0\land q<2]",
+                         r"q<1\lor[q\ge0\land q<2]",
+                         r"q<1\land[\forall y\in X\colon d(y,y)=0]",
+                         r"\exists y\in X\colon d(y,y)=0\land d(y,T(y))\ge0"):
+                with self.subTest(old=old, body=body):
+                    audit_note(TEX.replace(old, body, 1), DATA)
+            for bad in (r"q<1\land q\ge0\Longrightarrow q<2",
+                        r"q<1\Longrightarrow q\ge0\lor q<2",
+                        r"q<1\land q\ge0\lor q<2",
+                        r"q<1\lor\exists y\in X\colon d(y,y)=0",
+                        r"q<1\land\forall y\in X\colon d(y,y)=0"):
+                with self.subTest(old=old, body=bad), self.assertRaisesRegex(ValueError, "bracket"):
+                    audit_note(TEX.replace(old, bad, 1), DATA)
+
+    def test_logic_rows_keep_operands_and_shared_witnesses(self):
+        expr = (r"\FormulaRows{\exists y\in X\colon\\"
+                r"\LogicIndent [P(y)\Longrightarrow Q(y)]\\"
+                r"\LogicIndent \land [\forall x\in Y\colon\\"
+                r"\LogicIndent\LogicIndent R(x,y)]}")
+        free = math_symbols(formula_body(expr, "test"), True)
+        self.assertEqual(free, {"X", "P", "Q", "Y", "R"})
+        for br in (r"\\", r"\ClauseBreak "):
+            for op in (r"\land", r"\lor", r"\wedge", r"\vee"):
+                ok = r"\FormulaRows{P" + br + op + " Q}"
+                self.assertEqual(math_symbols(formula_body(ok, "test"), True), {"P", "Q"})
+                bad = r"\FormulaRows{P" + op + br + " Q}"
+                with self.assertRaisesRegex(ValueError, "before the connective"):
+                    formula_body(bad, "test")
+        for bad in (r"\FormulaRows{\LogicIndent P\\Q}",
+                    r"\FormulaRows{P\\Q\LogicIndent R}",
+                    r"\FormulaRows{P\\\LogicIndent}",
+                    r"\FormulaRows{P\\\land Q\\\LogicIndent\land R}",
+                    r"\FormulaRows{P\Longrightarrow\\\LogicIndent Q\\\LogicIndent\land R}"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                formula_body(bad, "test")
+        with self.assertRaises(ValueError):
+            formula_body(r"&P\lor\\&Q", "test", aligned=True)
+        with self.assertRaises(ValueError):
+            formula_parts(r"\FormulaParts{}{\FormulaPart{a}{P\land\\Q}\FormulaPart{b}{R}}", "test")
+
+    def test_usage_separates_direct_uses_from_expanded_premises(self):
+        note = audit_note(TEX, DATA)
+        rows = list(note.usage_lines())
+        self.assertIn("D3 residual r -> estimate, variation", rows)
+        self.assertIn("A6 path (data only) path -> iteration:a, iteration:b", rows)
+        self.assertIn("A8(a) window interval -> iteration:a", rows)
+        self.assertIn("A2(b) factor q -> rate, estimate, iteration:a", rows)
+        self.assertIn("A2(b) map factor -> estimate, iteration:a, iteration:b", rows)
+        self.assertNotIn("i", note.readers)
+        self.assertNotIn("n", note.readers)
+        # Repeated uses of the same head within one formula count as one site.
+        self.assertEqual(note.readers["r"].count("estimate"), 1)
+
+    def test_independent_logical_cells_and_continuations(self):
+        # Different cases need not use the same connective. Each cell must
+        # still have explicit grouping within its own condition.
+        cases = r"\begin{cases}1,&P\land Q,\\0,&\neg P\lor\neg Q\end{cases}"
+        formula_body(cases, "cases")
+        formula_body(r"\begin{pmatrix}P\land Q&R\lor S\end{pmatrix}", "matrix")
+        with self.assertRaisesRegex(ValueError, "mixed connectives"):
+            formula_body(cases.replace("Q,", r"Q\lor R,"), "cases")
+        with self.assertRaisesRegex(ValueError, "align"):
+            formula_body(r"\FormulaRows{\forall x\in X\colon\\\LogicIndent P(x)\\\land Q(x)}", "peers")
+
+    def test_mixed_derivatives_and_terminal_conditions(self):
+        # Keep the original outer implication. Distributing it over the
+        # conjunction is a separate mathematical decision.
+        prefix = r"\forall j,l\in I\colon 3\le 2l+j\le 5\Longrightarrow "
+        tail = r"[2l+j=5\Longrightarrow\forall a\in A\colon R(a,j,l)]"
+        bad = prefix + r"P(j,l)\land " + tail
+        with self.assertRaisesRegex(ValueError, "mixed connectives"):
+            formula_body(bad, "mixed")
+        ok = r"\FormulaRows{" + prefix + r"[P(j,l)\\\LogicIndent \land " + tail + "]}"
+        self.assertEqual(math_symbols(formula_body(ok, "mixed"), True), {"I", "P", "A", "R"})
+        field = r"\{u\in U\mid B(u)\land \forall(t,x)\in X\colon u(1,x)=g(x)\land F(u,t,x)=0\}"
+        with self.assertRaisesRegex(ValueError, "independently quantified"):
+            formula_body(field, "field")
+        grouped = (r"\{u\in U\mid B(u)\land[\forall x\in Y\colon u(1,x)=g(x)]"
+                   r"\land[\forall(t,x)\in X\colon F(u,t,x)=0]\}")
+        self.assertEqual(math_symbols(formula_body(grouped, "field"), True), {"U", "B", "g", "Y", "X", "F"})
+
     def test_domains_and_sets(self):
         cases = [
             (r"\forall x\in X,\ \exists y\in Y(x)\colon R(x,y)", {"X","Y","R"}),

@@ -12,7 +12,7 @@ Keep titles with the first line of content. Let front matter span pages and repe
 
 ## Declarations and hypotheses
 
-Enclose every statement-level `\Let`, `\ForLet` and `\Suppose` in an `assumption` environment. Group related data and conditions by object, scope and use. In A4, `point` declares a given point. The separate entry `invariance` requires it to be fixed.
+Group every statement-level `\Let`, `\ForLet` and `\Suppose` in `assumption` by object, scope and use. Quantify local parameters in their result or definition when equivalent. A4 separates the given point from its fixed-point condition.
 
 ```tex
 \begin{assumption}{Fixed point}{fixed}
@@ -112,18 +112,18 @@ The first line cites A2(b). The second uses the established positivity to evalua
 
 ## Multiline formulas
 
-Keep one logical entry in one command. For an unlabelled formula on several rows, enclose the entire formula in `\FormulaRows{...}`. Separate the rows with `\\` at mathematical boundaries. For example, inside A8 you can set member (a) on two rows.
+Use one command per entry. Enclose multiline formulas in `\FormulaRows` and break at mathematical boundaries. For real-valued $f,g$ on $X$,
 
 ```tex
-\Let{interval}{\FormulaRows{
-  k, N \in \mathbb{N}_{0},\\
-  \varepsilon \in [0, \infty)}}
+\Suppose{signs}{\FormulaRows{\forall x \in X \colon\\
+  \LogicIndent [f(x) > 0 \Longrightarrow g(x) > 0]\\
+  \LogicIndent \land [f(x) < 0 \Longrightarrow g(x) < 0]}}
 ```
 
-- Use `\FormulaRows` in `\Let`, `\Suppose`, `\Define`, `\Then`, `\Conclusion`, `\ProofLine` and `\ProofDisplay`. Inline numbers and logical keywords share the first row's baseline. Continuations start under the first symbol. For a displayed conclusion, keep the equation number beside the whole block.
-- Within a single entry, use `\ClauseBreak` in place of `\\` before a new subdivision that needs more separation. This changes only the gap. Independent conclusions still require separate `\ResultPart` commands. The class sets line spacing for statements and proofs, including extra clearance for indices. Do not set row heights or insert blank rows.
-- The class adds one period after the last expression. If the formula ends in `cases`, the period follows the last branch. Keep `cases`, `pmatrix` and `bmatrix` inside their mathematical rows. Their internal alignment marks and breaks belong to that object.
-- To migrate an outer `aligned` or `lgathered` block, replace the environment with `\FormulaRows` and remove outer alignment marks, manual indentation and the final period. For aligned proof calculations use `\ProofAligned` directly with `&` and `\\`. Never nest `\FormulaRows` or end it with a break.
+- Use `\FormulaRows` in `\Let`, `\Suppose`, `\Define`, `\Then`, `\Conclusion`, `\ProofLine` and `\ProofDisplay`. Inline labels and keywords align with the first row. Equation numbers center on the block. Align continuations under the first symbol. Start nested rows with one `\LogicIndent` per level. Break before `\land` or `\lor`. Brackets determine scope.
+- `\ClauseBreak` replaces `\\` for extra space before a subdivision. It never splits a claim. Use separate `\ResultPart` commands for independent conclusions. The class handles row and index clearance. Never set row heights or add blank rows.
+- The class appends one period, inside the last branch for terminal `cases`. Keep `cases`, `pmatrix` and `bmatrix` and their alignment and breaks within one outer row.
+- Replace outer `aligned` or `lgathered` with `\FormulaRows`. Remove outer alignment marks, manual spacing and the final period. For aligned proofs use `\ProofAligned` with `&` and `\\`. Never nest `\FormulaRows` or end with a break.
 - Each block must fit on a page. If a block is too long, separate independent entries or move derivations to the proof while preserving the original scope. Do not shrink text, force breaks in `\Premises` or repeat a logical marker to continue the same statement.
 
 ## Labelled formula parts
@@ -141,7 +141,7 @@ Use `\FormulaParts{shared prefix}{parts}` in place of `\FormulaRows` when one en
 
 The prefix binds `x` in all three parts. Only (c) binds `t`. For an early end within a part, use paired logical brackets as in [Quantifiers and scope](../theory_note_spec.md#quantifiers-and-scope). Keep a shared existential witness in the prefix. Do not move its quantifier into each part. Separate independent results with `\ResultPart` and independent premises with their own assumption keys.
 
-Start the parts at `a` and proceed in order. The class measures the widest marker, aligns the markers on the left, indents every continuation to the first symbol of its part and adds extra space between parts. It supplies the separating commas and final period. Use `\\` within a part. Do not enter the marker text or pad the rows. Cite the whole definition with `\EntryRef{transforms}` or link to (b) with `\EntryRef{transforms:b}`. A part uses the parent definition's prerequisites.
+Start the parts at `a` and proceed in order. The class measures the widest marker, aligns the markers on the left, aligns continuation rows within each part and adds extra space between parts. It supplies the separating commas and final period. Use `\\` within a part. Do not enter the marker text or pad the rows. Cite the whole definition with `\EntryRef{transforms}` or link to (b) with `\EntryRef{transforms:b}`. A part uses the parent definition's prerequisites.
 
 When upgrading, replace the fixed guide and class together. Check the formula again with all layout breaks removed. A new line or `\ClauseBreak` has no effect on binding. Explicit part labels and logical delimiters remain visible.
 
@@ -167,9 +167,9 @@ Trace dependencies from the mathematical statements and proofs. Maintain the man
 
 The example prints 11 A references (3 in Theorem 1, 4 shared and 1 per part in Theorem 2, 2 in Lemma 3) and 2 `(*)` links. Restoring each list and expanding its groups gives 6, 9, 8 and 2 member uses respectively, 25 in all. Lemma 3 requires no contraction constant.
 
-The [checker](../check_note.py) checks syntax, symbol names, recorded dependencies, proof clauses and circular references. It checks the form of each `Since` fact and the targets of `By` references. Verify separately that each fact already holds and each cited result applies. Run `python -B check_proof_language.py template/theory_note_template.tex` to count proof inferences by their printed marker.
+The [checker](../check_note.py) checks syntax, symbols, dependencies, proof clauses, cycles, `Since` forms and `By` targets. Verify facts and applications separately. `--usage` lists direct statement uses and expanded data dependencies. Compare each symbol with its expansion. Write $N-i$ directly when clearer than $n_i$. A6 supplies the same sequence to two clauses. Count reasons with `python -B check_proof_language.py template/theory_note_template.tex`.
 
-The checker tracks simple and tuple binders with `\in` or `\subseteq`, visible grouping brackets, basic set builders and labelled parts. It checks free symbols in statements against the manifest. Proof-local choices, general operator scope, equivalence on empty domains and shared witnesses across rewrites still require mathematical review. Add positive and negative tests before extending the grammar. Record any formal verification as part of the [final review](../theory_note_spec.md#final-review). The example has no Lean verification.
+The checker compares free symbols with the manifest and tracks simple and tuple binders with `\in` or `\subseteq`, brackets, basic sets and labelled parts. Review proof-local choices, operator scope, empty domains and shared witnesses independently. Test grammar extensions with positive and negative cases. Record formal verification in the [final review](../theory_note_spec.md#final-review). This example has none.
 
 ## Mathematical audit
 

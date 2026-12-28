@@ -124,7 +124,7 @@ In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
   \ProofPart{a}
   \Step \ProofAligned[\EntryRef{space}, \EntryRef{rate}, \EntryRef{fixed}, \EntryRef{path}, \EntryRef{defect}, \EntryRef{window}]{
       &\forall i \in \mathbb{N}_{0} \colon k \le i < k + N \Longrightarrow\\
-      &\qquad d(x_{i + 1}, p) \le \delta_{i} + d(T(x_{i}), T(p))
+      &\LogicIndent d(x_{i + 1}, p) \le \delta_{i} + d(T(x_{i}), T(p))
         \le \varepsilon + q\,d(x_{i}, p)}
   \Step \ProofLine[\EntryRef{factor}, \EntryRef{powers}]{Define}{
     \forall n \in \mathbb{N}_{0} \colon
@@ -133,7 +133,7 @@ In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
     \forall n \in \mathbb{N}_{0} \colon b_{n + 1} = q\,b_{n} + \varepsilon}
   \ProofByDisplay{\EntryRef{factor}, \StepRef{1}}{
     \forall n \in \mathbb{N}_{0} \colon
-    n < N \land d(x_{k + n}, p) \le b_{n}
+    [n < N \land d(x_{k + n}, p) \le b_{n}]
     \Longrightarrow d(x_{k + n + 1}, p) \le q\,b_{n} + \varepsilon = b_{n + 1}}
   \ProofLine{Then}{\forall n \in \mathbb{N}_{0} \colon
     n \le N \Longrightarrow d(x_{k + n}, p) \le b_{n}}

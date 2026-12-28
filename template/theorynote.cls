@@ -1,6 +1,6 @@
 %% TheoryNoteSpec. The public commands are illustrated in theory_note_template.tex.
 \NeedsTeXFormat{LaTeX2e}[2022-11-01]
-\ProvidesClass{theorynote}[2026/12/26 v1.0-preview Theory notes]
+\ProvidesClass{theorynote}[2026/12/28 v1.0-preview Theory notes]
 \LoadClass[10pt,a4paper]{article}
 % Omit build times, file-derived identifiers and engine banner from shared examples.
 \ifdefined\pdfinfoomitdate\pdfinfoomitdate=1\relax\fi
@@ -145,6 +145,8 @@
 % display keeps its equation number centered beside the complete block.
 \newcommand{\TNanchor}{t}
 \newcommand{\ClauseBreak}{\\[3.5pt]}
+% One level per nested continuation. Visible brackets alone delimit scope.
+\newcommand{\LogicIndent}{\hspace{1em}}
 \newcommand{\TNrows}[1]{\begin{lgathered}[\TNanchor]#1\end{lgathered}}
 \newcommand{\TNaligned}[1]{\begin{aligned}[c]#1\end{aligned}}
 \newcommand{\FormulaRows}[1]{\TNpunct\TNrows{#1}}
