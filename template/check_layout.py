@@ -328,6 +328,41 @@ class Layout(unittest.TestCase):
             with self.subTest(body=body), tempfile.TemporaryDirectory() as folder:
                 self.compile_fixture(folder, start + body + r"\end{document}", reject=error)
 
+    def test_derivative_class_and_point_links(self):
+        source = r"""\documentclass{theorynote}
+\begin{document}
+\pagestyle{empty}
+\begin{sources}
+  \Source{one}{continuously differentiable}{\(C^1\)}{Lebl 2026 II}{8.4.5}{48}{first}
+  \Source{diff}{differentiable}{\(D f(x)\)}{Lebl 2026 II}{8.3.1}{35}{point}
+  \Source{finite}{\(k\)-times continuously differentiable}{\(C^k\)}{GQ 2026}{39.20}{1484}{higher}
+  \Source{all}{smooth}{\(C^\infty\)}{GQ 2026}{39.20}{1484}{every}
+\end{sources}
+\clearpage
+\MainStatements
+\begin{assumption}{Slices}{slices}
+  \Suppose{first}{f\ \Term{one}{is continuously differentiable}}
+  \Suppose{point}{\forall w \in A \colon g\ \Term{diff}{is differentiable at}\ w}
+  \Suppose{higher}{((x,y)\mapsto h(t,x,y)) \in \CClass{finite}{k}{U}{Y}}
+  \Suppose{every}{p \in \CClass{all}{\infty}{U}{Y}}
+  \Suppose{named}{q\ \Term{finite}{is \(k\)-times continuously differentiable}}
+\end{assumption}
+\end{document}
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            file, aux = self.compile_fixture(folder, source)
+            dest = dict(re.findall(
+                r"\\newlabel\{((?:tn|src):[^{}]+)\}\{\{[^{}]*\}\{\d+\}\{[^{}]*\}\{([^{}]+)\}", aux))
+            with pdfplumber.open(file) as pdf:
+                self.assertEqual(len(pdf.pages), 2)
+                for page, prefix, keys in [(0, "tn:", ["first", "point", "higher", "every"]),
+                                           (1, "src:", ["one", "diff", "finite", "all", "finite"])]:
+                    links = [a["data"]["A"]["D"] for a in pdf.pages[page].annots]
+                    actual = [k.decode() if isinstance(k, bytes) else k for k in links]
+                    self.assertEqual(actual, [dest[prefix + k] for k in keys])
+                    for target in actual:
+                        self.check_landing(pdf, prefix, 2 - page, target, 2 - page)
+
     def test_nested_logic_rows(self):
         source = r"""\documentclass{theorynote}
 \begin{document}

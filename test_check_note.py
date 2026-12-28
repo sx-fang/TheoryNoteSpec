@@ -25,6 +25,52 @@ SECOND = r"\Premises{*,vanishing}"
 PATH = r"\ForLet{path}{i \in \mathbb{N}_{0}}{x_{i} \in X}"
 
 
+DERIVATIVE_TEX = TEX.split(r"\section*{Sources of definitions}")[0].replace(
+    "Residual Bounds and Inexact Fixed Point Iterations", "Differentiability with a Fixed Parameter"
+) + r"""\section*{Sources of definitions}
+\begin{sources}
+  \Source{one}{continuously differentiable}{\(C^1\)}{Lebl 2026 II}{8.4.5}{48}{first}
+  \Source{diff}{differentiable}{\(D f(x)\)}{Lebl 2026 II}{8.3.1}{35}{point}
+  \Source{finite}{\(k\)-times continuously differentiable}{\(C^k\)}{GQ 2026}{39.20}{1484}{second}
+  \Source{all}{smooth}{\(C^\infty\)}{GQ 2026}{39.20}{1484}{every}
+\end{sources}
+\Book{Lebl 2026 II}{Jiří Lebl, \emph{Basic Analysis II}, version 6.3, May 15, 2026.
+  \href{https://www.jirka.org/ra/realanal2.pdf\#page=35}{Online text}}
+\Book{GQ 2026}{Jean Gallier and Jocelyn Quaintance, \emph{Algebra, Topology, Differential Calculus,
+  and Optimization Theory For Computer Science and Machine Learning}, November 16, 2026.
+  \href{https://www.cis.upenn.edu/~jean/math-deep.pdf\#page=1484}{Online text}}
+\MainStatements
+\section{Spatial derivatives}
+\Define{every}{S := \{f \in \mathbb{R}^{\mathbb{R}^3} \mid \forall t \in \mathbb{R} \colon
+  ((x, y) \mapsto f(t, x, y))\ \Term{all}{is smooth}\}}
+\Define{second}{B := \{f \in \mathbb{R}^{\mathbb{R}^3} \mid \forall t \in \mathbb{R} \colon
+  ((x, y) \mapsto f(t, x, y)) \in \CClass{finite}{2}{\mathbb{R}^2}{\mathbb{R}}\}}
+\Define{first}{H := \{f \in \mathbb{R}^{\mathbb{R}^3} \mid \forall t \in \mathbb{R} \colon
+  ((x, y) \mapsto f(t, x, y))\ \Term{one}{is continuously differentiable}\}}
+\Define{point}{\FormulaRows{
+  P := \{f \in \mathbb{R}^{\mathbb{R}^3} \mid \forall t \in \mathbb{R},
+  \ \forall (a, b) \in \{(v, w) \in \mathbb{R}^2 \mid v^2 + w^2 \le 1\} \colon\\
+  \LogicIndent ((x, y) \mapsto f(t, x, y))\ \Term{diff}{is differentiable at}\ (a, b)\}}}
+\begin{proposition}{Inclusions}{chain}
+  \Then{S \subseteq B \subseteq H \subseteq P}
+\end{proposition}
+\Proofs
+\MainProofs
+\begin{noteproof}{chain}
+  \ProofBy{\EntryRef{every}, \EntryRef{second}}{S \subseteq B}
+  \ProofBy{\EntryRef{second}, \EntryRef{first}}{B \subseteq H}
+  \ProofBy{\EntryRef{first}, \EntryRef{point}}{H \subseteq P}
+\end{noteproof}
+\end{document}
+"""
+DERIVATIVE_DATA = {
+    "groups": [],
+    "entries": {key: {"introduces": [sym], "needs": []}
+                for key, sym in (("every", "S"), ("second", "B"), ("first", "H"), ("point", "P"))},
+    "clauses": [{"name": "chain", "references": [], "premises": [], "unconditional": True}],
+}
+
+
 class TemplateChecks(unittest.TestCase):
     def reject(self, pairs, tex=TEX):
         for old, new in pairs:
@@ -48,6 +94,112 @@ class TemplateChecks(unittest.TestCase):
         self.assertNotIn("rate", rows["variation"])
         self.assertEqual(audit_note(TEX.replace("Local error bounds", "Iteration errors"), DATA).clauses,
                          note.clauses)
+
+    def test_derivative_definitions_and_sources(self):
+        note = audit_note(DERIVATIVE_TEX, DERIVATIVE_DATA)
+        self.assertEqual(note.term_use, {"one": "first", "diff": "point",
+                                         "finite": "second", "all": "every"})
+        self.assertEqual(check_proofs(DERIVATIVE_TEX)["proofs"], 1)
+        self.assertEqual(note.readers, {s: ["chain"] for s in "SBHP"})
+        self.assertTrue(set(["Lipschitz continuous", "locally Lipschitz continuous",
+                             "Hölder continuous", "regular", "sufficiently smooth"])
+                        .isdisjoint(name for name, book in note.terms))
+        for old, new in (("8.3.1}{35", "8.3}{35"), ("8.4.5}{48", "8.4.6}{48"),
+                         ("39.20}{1484", "39.20}{1448"), ("{39.20}", "{}"),
+                         ("{Lebl 2026 II}{8.3.1}", "{Lebl 2026}{8.3.1}"),
+                         ("{GQ 2026}{39.20}{1484}", "{Lebl 2026 II}{8.6.1}{60}"),
+                         ("{1484}{every}", "{1484}{first}"), ("page=1484", "page=1448")):
+            with self.subTest(old=old, new=new), self.assertRaises(ValueError):
+                audit_note(DERIVATIVE_TEX.replace(old, new, 1), DERIVATIVE_DATA)
+
+    def test_point_and_joint_derivative_scope(self):
+        # x in the map does not bind the evaluation point following the map.
+        self.assertEqual(math_symbols(r"((x,y)\mapsto f(t,x,y))", True), {"f", "t"})
+        self.assertEqual(math_symbols(r"(x\mapsto f(t,x,y))", True), {"f", "t", "y"})
+        self.assertEqual(math_symbols(r"(x\mapsto f(x))+g(x)", True), {"f", "x", "g"})
+        point = r"\Term{diff}{is differentiable at}\ (a, b)"
+        self.assertIn(point, DERIVATIVE_TEX)
+        for new in (r"\Term{diff}{is differentiable at}", r"\Term{diff}{is differentiable at} x",
+                    r"\Term{one}{is continuously differentiable at} a",
+                    r"\Term{diff}{is a differentiable}", r"\Term{diff}{is differentiable} a",
+                    r"\Term{diff}{is differentiable at} (a, b, z)"):
+            with self.subTest(new=new), self.assertRaises(ValueError):
+                audit_note(DERIVATIVE_TEX.replace(point, new), DERIVATIVE_DATA)
+        for bad in ("((x,x) \\mapsto f(t,x,x))", "((x,y) \\mapsto )",
+                    "(x,y) \\mapsto f(t,x,y)", "((x,y) \\mapsto f(s,x,y))"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                audit_note(DERIVATIVE_TEX.replace(r"((x, y) \mapsto f(t, x, y))", bad), DERIVATIVE_DATA)
+
+    def test_linked_function_spaces_and_orders(self):
+        before = r"\in \CClass{finite}{2}{\mathbb{R}^2}{\mathbb{R}}"
+        self.assertIn(before, DERIVATIVE_TEX)
+        for order in ("2", "10"):
+            audit_note(DERIVATIVE_TEX.replace(before,
+                       r"\Term{finite}{is \(" + order + r"\)-times continuously differentiable}"),
+                       DERIVATIVE_DATA)
+        for bad in ("0", "1.5", "-1", "k", r"\infty", "1,2", "2+1"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                audit_note(DERIVATIVE_TEX.replace("{finite}{2}", "{finite}{" + bad + "}"), DERIVATIVE_DATA)
+        for bad in (r"\in \CClass{finite}{2}{}{\mathbb{R}}", r"\in \CClass{finite}{2}{U}{Y}",
+                    r"\in \CClass{one}{2}{U}{Y}", r"\in \CClass{diff}{1}{U}{Y}",
+                    r"\Term{finite}{is \(k\)-times continuously differentiable}",
+                    r"\Term{finite}{is k-times continuously differentiable}"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                audit_note(DERIVATIVE_TEX.replace(before, bad), DERIVATIVE_DATA)
+        for old, new in ((r"\Term{all}{is smooth}", r"\in \CClass{all}{\infty}{\mathbb{R}^2}{\mathbb{R}}"),
+                         (r"\Term{one}{is continuously differentiable}", r"\in \CClass{one}{1}{\mathbb{R}^2}{\mathbb{R}}")):
+            audit_note(DERIVATIVE_TEX.replace(old, new), DERIVATIVE_DATA)
+        # A bound order remains visible after expanding both linked forms.
+        for form in (r"\in \CClass{finite}{k}{\mathbb{R}^2}{\mathbb{R}}",
+                     r"\Term{finite}{is \(k\)-times continuously differentiable}"):
+            body = DERIVATIVE_TEX.replace(before, form).replace(
+                r"B := \{f \in \mathbb{R}^{\mathbb{R}^3} \mid ",
+                r"B := \{f \in \mathbb{R}^{\mathbb{R}^3} \mid \forall k \in \{2\} \colon ")
+            audit_note(body, DERIVATIVE_DATA)
+
+    def test_derivative_predicates_require_assertions(self):
+        note = Audit(ROOT, None)
+        note.sources = {"d": ("differentiable", "slice", "Lebl 2026 II")}
+        note.formula(r"\forall t\in I\colon ((x,y)\mapsto f(t,x,y))\ \Term{d}{is differentiable}",
+                     "slice", "Suppose")
+        note.formula(r"\forall w\in A\colon g\ \Term{d}{is differentiable at}\ w", "slice", "Suppose")
+        note.formula(r"f,g\ \Term{d}{are differentiable}", "slice", "Suppose")
+        for body in (r"f\ \Term{d}{be a differentiable}", r"f\ \Term{d}{is differentiable}"):
+            with self.assertRaises(ValueError):
+                note.formula(body, "slice", "Let")
+        with self.assertRaises(ValueError):
+            note.formula(r"\Term{d}{is differentiable}", "slice", "Suppose")
+
+    def test_fixed_parameters_domains_and_mixed_orders(self):
+        # The evaluation point, domain, codomain and parameter must all be
+        # known outside the map. A declared order is a dependency as well.
+        data = {"entries": {"slice": {"introduces": [], "needs": ["input"]}}}
+        for name in ("t", "k", "U", "Y", "f"):
+            a = Audit(ROOT, data)
+            a.conditions["input"] = {"input"}
+            a.symbols = {x: "input" for x in ["t", "k", "U", "Y", "f"] if x != name}
+            a.sources = {"finite": ("k-times continuously differentiable", "slice", "GQ 2026")}
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "missing dependency"):
+                a.formula(r"((x,y)\mapsto f(t,x,y)) \in \CClass{finite}{k}{U}{Y}", "slice", "Suppose")
+        with self.assertRaisesRegex(ValueError, "open set"):
+            audit_note(DERIVATIVE_TEX.replace(r"{finite}{2}{\mathbb{R}^2}", r"{finite}{2}{[0,1]}"),
+                       DERIVATIVE_DATA)
+        # Time/space C^{1,2} is a separate convention, not a single Euclidean order.
+        self.assertEqual(math_symbols(
+            r"u\in\mathrm{C}^{1,2}([0,T]\times\mathbb{R}^d,\mathbb{R})", True), {"u", "T", "d"})
+        self.assertEqual(math_symbols(
+            r"\forall j,l\in I\colon 3\le 2l+j\le5\Longrightarrow "
+            r"\partial_{\mathrm{t}}^l D_{\mathrm{x}}^j u\in\mathrm{C}(U,Y)", True),
+            {"I", "D", "u", "U", "Y"})
+
+    def test_derivative_source_anchors(self):
+        note = audit_note(DERIVATIVE_TEX, DERIVATIVE_DATA)
+        with self.assertRaisesRegex(ValueError, "definition sources"):
+            note.check_aux(r"\newlabel{src:one}{}")
+        labels = "".join(r"\newlabel{src:" + k + "}{}" for k in note.sources)
+        del note.labels["point"]
+        with self.assertRaisesRegex(ValueError, "first-use entry"):
+            note.check_aux(labels)
 
     def test_edition_specific_locators_and_links(self):
         book = next(line for line in TEX.splitlines() if line.startswith(r"\Book{"))

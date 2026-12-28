@@ -47,9 +47,13 @@ PRIMITIVES = {r"\mathbb{R}"}
 REF_VALUE = r"(?:[^{}]|\\\^\{[A-Za-z]\})*"
 REF = re.compile(r"\\(EntryRef|ResultRef|PartRef|StepRef|EqRef|Basis)"
                  r"((?:\{" + REF_VALUE + r"\}){1,3})")
-TERM = re.compile(r"\\Term\{("+KEY+r")\}\{([^{}]+)\}")
+TERM = re.compile(r"\\(Term|CClass)\{("+KEY+r")\}\{([^{}]+)\}")
+FINITE_ORDER = "k-times continuously differentiable"
+DERIVATIVES = {"differentiable", "continuously differentiable", FINITE_ORDER, "smooth"}
+ORDER = r"(?:[1-9][0-9]*|[a-zA-Z])"
 NAMES = ATOM + r"(?:\s*,\s*" + ATOM + r")*"
 VARIABLES = r"(" + NAMES + r"|\(\s*" + NAMES + r"\s*\))"
+MAP_HEAD = re.compile(r"\s*" + VARIABLES + r"\s*\\(?:long)?mapsto\b")
 BINDER = re.compile(r"\\(?:forall|exists)\b!?\s*" + VARIABLES + r"\s*\\(?:in|subseteq)\b")
 FAMILY_SUBJECT = re.compile(r"\(\s*(" + ATOM + r")\s*_\s*(?:\{\s*(" + NAMES +
                             r")\s*\}|(" + ATOM + r"))\s*\)")
@@ -350,6 +354,16 @@ def binding_ranges(expr, strict):
             bound.setdefault(symbol, []).extend([(head.start(), head.end()), (start, stop)])
 
     for opening, start, end, tokens in logical_groups(expr):
+        # Bind only a parenthesized map's own arguments. Neither a fixed
+        # parameter nor the point following the closing parenthesis is local.
+        if opening == "(" and (head := MAP_HEAD.match(expr, start, end)):
+            names = re.findall(ATOM, head[1])
+            require(len(names) == len(set(names)) and expr[head.end():end].strip(),
+                    "expected distinct map arguments and a nonempty image")
+            require(not any(t.start() >= head.end() and t[0] in
+                            CONNECTIVES | {r"\mapsto", r"\longmapsto", ","} for t in tokens),
+                    "close the map before the next assertion")
+            bind(head, head.end(), end)
         # In (x_i)_{i\in I} the suffix binds i only in the preceding
         # parentheses. Its domain and the following type remain outside.
         if opening == "(" and (index := FAMILY_INDEX.match(expr, end + 1)):
@@ -523,6 +537,45 @@ def math_symbols(expr, strict, *, rhs_only=False):
     return free
 
 
+def derivative_predicate(match, term, where):
+    """Keep mathematical arguments visible to the dependency checker."""
+    expr, phrase = match.string, match[3]
+    order = ""
+    if term == FINITE_ORDER:
+        m = re.fullmatch(r"(?:is|are) \\\((" + ORDER + r")\\\)-times continuously differentiable", phrase)
+        require(m, f"{where}: give a positive integer order or an order variable")
+        order = m[1]
+    else:
+        forms = {verb + term for verb in ("is ", "are ")}
+        if term == "differentiable":
+            forms.update({"is differentiable at", "are differentiable at"})
+        require(phrase in forms, f"{where}: mismatched predicate for {term}")
+
+    # Read only the current logical operand. The point belongs to the
+    # surrounding formula, never to the map's own argument list.
+    _, start, end, tokens = next(g for g in logical_groups(expr)
+                                 if g[1] <= match.start() < g[2])
+    for t in tokens:
+        if t[0] in CONNECTIVES | {r"\colon", r"\mid", "|", ","}:
+            if t.end() <= match.start():
+                start = t.end()
+            elif t.start() >= match.end():
+                end = t.start()
+                break
+    subject = strip_layout(expr[start:match.start()])
+    require(subject and not any(t[0] in {r"\mapsto", r"\longmapsto"}
+                                and start <= t.start() < match.start() for t in tokens),
+            f"{where}: name the map or parenthesize its argument list and image")
+    point = re.sub(r"\\(?:right|[bB]igg?r)\s*$", "", strip_layout(expr[match.end():end])).strip()
+    if phrase.endswith(" at"):
+        require(point and not RELATION.match(point) and not point.startswith((r"\Term", r"\colon"))
+                and not any(t[0] == r"\Term" and match.end() <= t.start() < end for t in tokens),
+                f"{where}: missing point of differentiability")
+    else:
+        require(not point, f"{where}: unexpected text after {term}")
+    return " " + order + " "
+
+
 class Audit:
     def __init__(self, folder, manifest):
         self.folder = Path(folder)
@@ -575,7 +628,7 @@ class Audit:
             else:
                 require(not closed and c.name == "Source", "unexpected front matter")
                 tag, term, notation, book, locator, page, first = c.args
-                term = term.replace(r"\(\sigma\)", "σ")
+                term = term.replace(r"\(\sigma\)", "σ").replace(r"\(k\)-times ", "k-times ")
                 require((term, book) in self.terms and key(tag) not in self.sources,
                         "unknown term, wrong edition or repeated key")
                 row = self.terms[term, book]
@@ -595,25 +648,40 @@ class Audit:
                 "missing bibliography entry")
 
     def term(self, match, at, role):
-        tag, phrase = match.groups()
+        command, tag, phrase = match.groups()
         require(tag in self.sources, f"unknown term {tag}")
         term, first, _ = self.sources[tag]
+        require(self.term_use.setdefault(tag, at) == first, f"wrong first use: {tag}")
+        if command == "CClass":
+            expected = {"continuously differentiable": "1", FINITE_ORDER: ORDER,
+                        "smooth": r"\\infty"}
+            require(term in expected and re.fullmatch(expected[term], phrase),
+                    f"{at}: check derivative order against {tag}")
+            domain, pos = argument(match.string, match.end())
+            target, _ = argument(match.string, pos)
+            require(strip_layout(domain) and strip_layout(target),
+                    f"{at}: specify domain and target of the function space")
+            require(not re.fullmatch(r"\[[^][]+,[^][]+\]", strip_layout(domain)),
+                    f"{at}: CClass requires an open set, specify boundary conditions separately")
+            # Keep the two braced arguments and order in the free-symbol audit.
+            return r"\mathrm{C}^{" + phrase + "}"
         # A predicate inside a set builder still takes "is" or "are",
         # even when the containing expression declares a new object.
         declaration = role == "Let" and not any(
             opening in {r"\{", r"\lbrace"} and start <= match.start() < end
             for opening, start, end, _ in logical_groups(match.string))
-        property_only = term == "Borel measurable"
+        property_only = term == "Borel measurable" or term in DERIVATIVES
         require(not declaration or not property_only, f"{at}: put the property in Suppose")
         article = "an " if term[0] in "aeiou" else "a "
         if declaration:
             forms = {"be " + article + term, "be " + term + "s"}
+        elif term in DERIVATIVES:
+            return derivative_predicate(match, term, at)
         elif property_only:
             forms = {"is " + term, "are " + term}
         else:
             forms = {"is " + article + term, "are " + term + "s"}
         require(phrase.replace(r"\(\sigma\)", "σ") in forms, f"mismatched predicate for {tag}")
-        require(self.term_use.setdefault(tag, at) == first, f"wrong first use: {tag}")
         return " "
 
     def formula(self, expr, where, role, active=None, *, aligned=False, indices=None, reasoned=False):
@@ -973,6 +1041,10 @@ class Audit:
                          indices=args[0] if n == "ProofForLet" else None, reasoned=reasoned)
 
     def check_aux(self, aux):
+        sources = re.findall(r"\\newlabel\{src:([^{}]+)\}", aux)
+        require(sources == list(self.sources), "stale, missing or duplicate definition sources")
+        for tag, (_, first, _) in self.sources.items():
+            require(first in self.labels, f"{tag}: missing first-use entry {first}")
         shared = re.findall(r"\\newlabel\{shared:([^{}]+)\}", aux)
         anchors = re.findall(r"\\newlabel\{shared:([^{}]+)\}\{\{\(\*\)\}\{[^{}]+\}"
                              r"\{Premises\}\{([^{}]+)\}", aux)

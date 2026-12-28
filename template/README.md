@@ -2,13 +2,13 @@
 
 [Example PDF](theory_note_template.pdf) · [LaTeX source](theory_note_template.tex) · [Class](theorynote.cls) · [Manifest](theory_note_template.json) · [Writing rules](../theory_note_spec.md) · [Publishing your note](../README.md#your-notes-and-papers)
 
-Keep the class, source and manifest together. Replace the title and content. Preserve `\documentclass{theorynote}`, the table of contents and the fixed reading guide. Maintain all styling in the class. Use stable keys beginning with an English letter, followed by letters, digits, underscores or hyphens. Keep display numbers out of keys.
+Keep class, source and manifest together. Replace title and content. Retain `\documentclass{theorynote}`, contents and fixed reading guide. Style in the class. Use stable keys starting with an English letter, followed by letters, digits, underscores or hyphens. Exclude display numbers.
 
 ## Numbering and navigation
 
-Every declaration and hypothesis in either statement section belongs to a named assumption group. Its A number shares a sequence with definitions (D). A single member uses the group number alone. The class places a short single member beside its heading and moves longer content below it. Multiple members take letters. An intervening definition takes the next D number without interrupting the member letters. Theorems, corollaries, lemmas, propositions and counterexamples share a second sequence. Both start at 1 and run across sections and parts. Use keys for references. The class supplies display numbers and repeated group names.
+Named assumption groups contain all declarations and hypotheses in both statement parts. A numbers share a sequence with D definitions. A short singleton sits beside its title. Longer content starts below it. Multiple members take letters. Intervening definitions take D numbers without interrupting lettering. Theorems, corollaries, lemmas, propositions and counterexamples share a second sequence. Both run across sections and parts from 1. Reference keys. The class prints numbers and group names.
 
-Keep titles with the first line of content. Let front matter span pages and repeat table headings. Check that the contents and bookmarks follow the reading order. The contents show each part's page range, the main result numbers and both proof divisions when present.
+Keep titles with the first content line. Front matter can span pages with repeated table headings. Check contents and bookmarks in reading order. Contents show each part's page range, main result numbers and both proof divisions when present.
 
 ## Declarations and hypotheses
 
@@ -21,11 +21,11 @@ Group every statement-level `\Let`, `\ForLet` and `\Suppose` in `assumption` by 
 \end{assumption}
 ```
 
-Use `fixed` in the premise list when both members are needed. Use `point` alone when only the given point is needed. An existence hypothesis such as `\Suppose{existence}{\exists p \in X \colon T(p) = p}` binds `p` locally. It provides no named point for later entries.
+Use `fixed` for both premises or `point` for the given point alone. In `\Suppose{existence}{\exists p \in X \colon T(p) = p}`, `p` is local. Later entries cannot use it as a named point.
 
-To migrate a former standalone A entry, wrap it in a named group with the same key, add that group to the manifest and verify that clause dependencies are unchanged. When migrating a mixed `\Suppose`, move the free data into `\Let` or `\ForLet`. Keep the original domains, quantifier order and witness dependencies. Update references, the manifest and the audit after splitting the entry.
+Wrap an old standalone A entry in a named group with its key. Add the group to the manifest and verify unchanged clause dependencies. Move free data from mixed `\Suppose` entries to `\Let` or `\ForLet`. Preserve domains, quantifier order and witness dependencies. Update references, manifest and audit.
 
-Write `\Let{space}{(X, d)\ \Term{metric}{be a metric space}}` for the typed pair in A1. Use `is` or `are` when asserting a property. The checker accepts `\in`, `\subseteq`, `\colon ... \to`, a registered type or the bare set declaration in [Controlled language](../theory_note_spec.md#controlled-language).
+Use `\Let{space}{(X, d)\ \Term{metric}{be a metric space}}` in A1. Assert with `is` or `are`. Types use `\in`, `\subseteq`, `\colon ... \to`, registered names or a [bare set](../theory_note_spec.md#controlled-language).
 
 ### Indexed families
 
@@ -99,7 +99,7 @@ The first line cites A2(b). The second uses the established positivity to evalua
 
 | Location | Syntax and use |
 |---|---|
-| Front matter | Put `\Source{key}{term}{notation}{source}{definition}{page}{first-entry}` in `sources`. Leave notation empty or enclose it in `\(...\)`. Use `--` for a page range. Follow the table with `\Book{source}{bibliographic data}`. Use `\Term{key}{complete predicate}` in a formula. Omit the table and its heading when there are no registered terms. |
+| Front matter | In `sources` use `\Source{key}{term}{notation}{source}{definition}{page}{first-entry}`. Leave notation empty or use `\(...\)`. Write ranges with `--`. Follow with `\Book{source}{bibliographic data}`. Link predicates with `\Term{key}{complete predicate}`. Omit table and heading if unused. |
 | Parts | Use `\MainStatements`, optional `\SupplementaryResults`, `\Proofs`, `\MainProofs` and, if needed, `\SupplementaryProofs` in this order. Organize the first two parts with `\section{title}` and subordinate headings. |
 | Entries | Use `\Let{key}{formula}` for given objects, `\Suppose{key}{formula}` for conditions on them and `\Define{key}{formula}` with `:=` for defined notation. The class supplies the final period. |
 | Indexed data | Use `\ForLet{key}{indices}{declaration}` for one group member and `\ProofForLet[references]{indices}{declaration}` in a proof. |
@@ -147,15 +147,15 @@ When upgrading, replace the fixed guide and class together. Check the formula ag
 
 ## Choosing a definition
 
-Choose one approved edition per sense under the [reference rules](../REFERENCE_RULES.md). Copy the [term index](../theory_terms.tsv) location into the definition and printed-page fields of `\Source`. Omit only the initial `Definition` or `Definitions`, the page prefix and any PDF page annotation. Keep all qualifiers and internal wording. Write ranges with `--`. For example, Klenke's conditional expectation requires `{Klenke 2014}{8.11(i)--(ii) and Definition 8.13}{173}`. The example note uses
-
+Choose one [approved edition](../REFERENCE_RULES.md) per sense. Copy the [indexed](../theory_terms.tsv) locator into `\Source`, dropping only initial `Definition(s)`, page prefix and PDF annotation. Preserve qualifiers and wording. Use `--` for ranges, e.g. `{Klenke 2014}{8.11(i)--(ii) and Definition 8.13}{173}`.
 ```tex
 \Source{metric}{metric space}{\((X, d)\)}{Lebl 2026}{7.1.1}{255}{space}
 ```
+Only the exact [registered HTTPS URL](../theory_sources.tsv) may end `\Book` as `\href{url}{Online text}`. Escape `#` as `\#`. Checks run offline. `{Ziemer 2017}{3.24}{40--41}` with its book also works. Without either edition [state the axioms](../OPEN_REFERENCES.md#metric-axioms).
 
-A `\Book` entry may end with `\href{url}{Online text}` when the exact HTTPS link is registered for that edition in the [source index](../theory_sources.tsv). Escape the fragment marker as `\#` in LaTeX. The checker compares strings offline. The link in the sample opens [the metric axioms](https://www.jirka.org/ra/html/sec_metric.html#sec_metric-6).
+**Derivatives.** Match `\Source{diff}{differentiable}{}{Lebl 2026 II}{8.3.1}{35}{slice}` to `\Suppose{slice}{\forall t \in I \colon ((x, y) \mapsto f(t, x, y))\ \Term{diff}{is differentiable}}`. Bind map arguments only inside the enclosing parentheses. The pair varies jointly, with `t` fixed. For pointwise tests use `\forall w \in A \colon g\ \Term{diff}{is differentiable at}\ w` with ambient increments even at the boundary.
 
-The earlier source tuple `{Ziemer 2017}{3.24}{40--41}` is also valid with the corresponding bibliography entry. If neither edition is available, the [reference guide](../OPEN_REFERENCES.md#metric-axioms) shows the conditions you can state explicitly instead.
+Use `\Term{one}{is continuously differentiable}`, `\Term{finite}{is \(k\)-times continuously differentiable}` or `\Term{all}{is smooth}` with matching rows. Prefer `f \in \CClass{finite}{k}{U}{Y}` on open sets. Orders for `one`, `finite`, `all` are `1`, a positive integer literal or a bound letter, and `\infty` respectively. Verify positivity and openness separately. For time and space state endpoint conventions and any mixed orders [explicitly](../REFERENCE_RULES.md#mathematical-conventions).
 
 ## Independent manifest
 
@@ -271,7 +271,7 @@ For a requested statements-only edition or a regression check, run `pdflatex -no
 
 ## Regression checks
 
-Run `python -B template/check_layout.py` from the repository root with pdfLaTeX and `pdfplumber` available. The layout tests compile temporary fixtures and a copy of the example with a longer assumption title. They check baselines, spacing, indents, punctuation, named premises, proof reasons and references. They compare printed A members, D entries and clause labels with both auxiliary page numbers and PDF destinations. They also check reciprocal clause links, `(*)` across pages and premise links with proofs on the same page. The standard source checks require only Python.
+Run `python -B template/check_layout.py` from the repository root with pdfLaTeX and `pdfplumber`. Temporary fixtures and the example with a longer assumption title test baselines, spacing, indents, punctuation, premises, reasons and references. Printed A, D and clause labels must match aux pages and PDF destinations. Tests include reciprocal clause links, cross-page `(*)` and same-page premise and proof links. Standard source checks need only Python.
 
 1. Run `python -B -m unittest -v`. Check that the negative cases cover missing clause labels, duplicate `If` lines, inherited assumptions, ungrouped or unnamed premises, incorrect group expansion, undeclared indices, self-reference, missing proofs, cycles and invalid sources. In a temporary copy, remove `\ResultPart{b}` and verify that LaTeX stops at the second `If`.
 2. Inspect fonts, margins, headers, contents, bookmarks, parts and numbering in the PDF. Test repeated table headers, frame breaks, heading placement, the widest labels and long formulas. Check each [multiline formula](#multiline-formulas) for an isolated first row, ambiguous clause ownership or a floating or duplicate period. Check the clearance between subscripts and superscripts on consecutive lines. Rename a group once and check every reference after recompilation.

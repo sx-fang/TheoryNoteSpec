@@ -53,6 +53,7 @@
 }{\end{longtable}}
 \newcommand{\Source}[7]{\phantomsection\label{src:#1}#2&#3&#4&#5&#6&\EntryRef{#7}\\}
 \newcommand{\Term}[2]{\hyperref[src:#1]{\color{black}\text{#2}}}
+\newcommand{\CClass}[4]{\hyperref[src:#1]{\color{black}\mathrm{C}^{#2}}(#3, #4)}
 \newcommand{\Book}[2]{\par\smallskip{\small\raggedright\phantomsection\label{book:#1}%
   \textbf{#1}\quad #2\par}}
 
