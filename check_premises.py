@@ -9,13 +9,19 @@ to compare the compiled names with their corresponding group declarations.
 """
 from pathlib import Path
 import argparse
-import json
 import re
+from note_manifest import load_json
+
+
+def check_keys(name, expected):
+    if not isinstance(expected, list) or not all(isinstance(s,str) and s for s in expected):
+        raise ValueError(f'{name}: expected a list of nonempty keys')
+    if len(set(expected)) != len(expected):
+        raise ValueError(f'{name}: duplicate in premise manifest')
 
 
 def compare(name, actual, expected):
-    if len(set(expected)) != len(expected):
-        raise ValueError(f'{name}: duplicate in premise manifest')
+    check_keys(name, expected)
     if list(actual) != list(expected):
         raise ValueError(f'{name}: expected {expected}, found {actual}')
 
@@ -280,12 +286,20 @@ def check_rows(tex, manifest, *, aux=None):
     grouped = isinstance(manifest, dict)
     names = {}
     if grouped:
+        if not isinstance(manifest.get('groups'),list) or not isinstance(manifest.get('clauses'),list):
+            raise ValueError('manifest: expected groups and clauses arrays')
+        for group in manifest['groups']:
+            if not isinstance(group,dict) or not isinstance(group.get('key'),str):
+                raise ValueError('manifest: invalid assumption group')
+            check_keys(group['key'],group.get('members'))
         members, positions = group_index(tex, manifest['groups'], names=names)
         if aux is not None:
             check_aux_names(aux, names)
         manifest = manifest['clauses']
     elif re.search(r'\\(?:begin|end)\s*\{assumption\*?\}', tex):
         raise ValueError('assumption environments require a grouped manifest')
+    if not isinstance(manifest,list):
+        raise ValueError('manifest: expected a clause array')
     seen = set()
     result = {}
     def offset(label):
@@ -294,12 +308,20 @@ def check_rows(tex, manifest, *, aux=None):
             raise ValueError('missing or duplicate label ' + label)
         return hits[0].start()
     for item in manifest:
+        if (not isinstance(item,dict) or not isinstance(item.get('name'),str)
+                or not item['name'] or not isinstance(item.get('premises'),list)
+                or not isinstance(item.get('unconditional',False),bool)):
+            raise ValueError('manifest: invalid clause name, premises or unconditional flag')
         name = item['name']
         if name in seen:
             raise ValueError('duplicate clause ' + name)
         seen.add(name)
         refs, printed = [], []
-        spans = item.get('rows') or [(item['start'],item['end'])]
+        spans = item.get('rows', [[item.get('start'),item.get('end')]])
+        if not isinstance(spans,list) or not spans or not all(
+                isinstance(pair,(list,tuple)) and len(pair)==2 and
+                all(isinstance(s,str) and s for s in pair) for pair in spans):
+            raise ValueError(name + ': expected nonempty start and end label pairs')
         for first,last in spans:
             a,b = offset(first),offset(last)
             if a >= b:
@@ -358,7 +380,9 @@ if __name__ == '__main__':
     parser.add_argument('manifest',type=Path)
     parser.add_argument('--aux', type=Path, help='compiled LaTeX labels for checking automatic titles')
     args = parser.parse_args()
-    rows=check_rows(args.tex.read_text(encoding='utf-8-sig'),
-                    json.loads(args.manifest.read_text(encoding='utf-8-sig')),
-                    aux=args.aux.read_text(encoding='utf-8-sig') if args.aux else None)
+    try:
+        rows=check_rows(args.tex.read_text(encoding='utf-8-sig'), load_json(args.manifest),
+                        aux=args.aux.read_text(encoding='utf-8-sig') if args.aux else None)
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+        parser.error(f"{args.tex} ({args.manifest}): {exc}")
     print(f'PASS {len(rows)} clauses, {sum(map(len,rows.values()))} expanded A references')

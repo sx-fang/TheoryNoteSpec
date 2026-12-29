@@ -7,7 +7,6 @@ syntax rather than guess how arbitrary TeX expands. This is not a proof checker.
 from __future__ import annotations
 
 import argparse
-import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,6 +14,7 @@ from pathlib import Path
 from audit_report import check_audit
 from check_proof_language import INDICES, MATH, approved_terms, result_catalogue, table
 from check_reading_guide import check_guide, template
+from note_manifest import load_json, validate_manifest
 
 HOME = Path(__file__).resolve().parent
 CLASS = r"\documentclass{theorynote}"
@@ -111,9 +111,23 @@ class Call:
     name: str
     args: list[str]
     option: str = ""
+    offset: int = 0
+    end: int = 0
 
 
-def parse(s):
+def parse(s, *, first_line=1):
+    previous = 0
+    try:
+        for call in parse_calls(s):
+            previous = call.end
+            yield call
+    except ValueError as exc:
+        pos = re.compile(r"\s*").match(s, previous).end()
+        line = first_line + s.count("\n", 0, pos)
+        raise ValueError(f"line {line}: {exc}") from exc
+
+
+def parse_calls(s):
     """Only public commands are allowed between the fixed guide and document end."""
     pos = 0
     while pos < len(s):
@@ -140,7 +154,7 @@ def parse(s):
                 pos += 1
             val, pos = argument(s, pos)
             args.append(val)
-        yield Call(name, args, option)
+        yield Call(name, args, option, m.start(), pos)
 
 
 def entries_by(rows, field):
@@ -417,7 +431,7 @@ def family_indices(expr, where):
     """Read the For header left to right. Only earlier indices bind in a domain."""
     require(not re.search(r"\\Formula|\\\\|\\ClauseBreak\b", expr),
             f"{where}: use one index header")
-    expr = strip_layout(formula_body(expr, where))
+    expr = normalize_math(strip_layout(formula_body(expr, where)))
     tokens = declaration_tokens(expr)
     local, external = set(), set()
     pos = 0
@@ -443,9 +457,9 @@ def family_indices(expr, where):
         pos = comma.end()
 
 
-def declaration_heads(expr, where, indices=frozenset()):
+def declaration_heads(expr, where, indices=frozenset(), *, fixed=None):
     """Read typed subjects, excluding local indices and symbols in the type."""
-    expr = strip_layout(expr)
+    expr = normalize_math(strip_layout(expr))
     tokens = declaration_tokens(expr)
     require(not any(t[0] in QUANTIFIERS for t in tokens),
             f"{where}: Let needs a named object or family, not a quantified clause")
@@ -488,10 +502,12 @@ def declaration_heads(expr, where, indices=frozenset()):
         elif re.fullmatch(VARIABLES, subject):
             names.update(re.findall(ATOM, subject))
         else:
-            # Indexed or parametrized families declare only the base symbol.
-            head = re.match(ATOM + r"(?=\s*[_^(])", subject)
-            require(head, f"{where}: expected a declaration subject")
-            names.add(head[0])
+            cuts = [t.start() for t in declaration_tokens(subject) if t[0] == ","]
+            for left, right in zip([0]+[i+1 for i in cuts], cuts+[len(subject)]):
+                item = subject[left:right].strip()
+                head = re.match(ATOM + r"(?=\s*[_^(]|\Z)", item)
+                require(head, f"{where}: expected a declaration subject")
+                names.add((fixed or {}).get(numeric_name(item), head[0]))
         comma = next((t for t in tokens if t.start() >= marker.end() and t[0] == ","), None)
         domain = expr[marker.end():comma.start() if comma else len(expr)].strip()
         require(domain and (marker[0] != r"\colon" or r"\to" in domain),
@@ -508,17 +524,42 @@ def strip_layout(expr):
     return re.sub(r"\\(?:quad|qquad|ClauseBreak|LogicIndent)\b|\\[\\ ,;:!]|&", " ", expr).strip()
 
 
-def math_symbols(expr, strict, *, rhs_only=False):
-    """Check the supported binders and return free symbol heads, including indices."""
+def normalize_math(expr):
+    """Normalize only single-token math arguments. Never join TeX control words."""
+    expr = re.sub(r"(\\math(?:bb|cal|frak|sf|scr))\s*\{\s*(?:\{\s*([a-zA-Z])\s*\}|([a-zA-Z]))\s*\}",
+                  lambda m: m[1]+"{"+(m[2] or m[3])+"}", expr)
+    # Remove redundant grouping only inside a script. In particular,
+    # {i,j}, {ij}, {10} and a following token have different meanings.
+    while True:
+        expr, count = re.subn(r"([_^])\s*\{\s*\{\s*(" + ATOM + r"|\d+)\s*\}\s*\}",
+                              r"\1{\2}", expr)
+        if not count:
+            break
+    return re.sub(r"([_^])\s*\{\s*(" + ATOM + r"|\d+)\s*\}", r"\1{\2}", expr)
+
+
+NUMERIC_SCRIPT = re.compile(r"\s*_\s*(?:\{(\d+)\}|(\d))")
+
+
+def numeric_name(symbol):
+    head = re.match(ATOM, symbol)
+    if head and (suffix := NUMERIC_SCRIPT.fullmatch(symbol, head.end())):
+        return (head[0], suffix[1] or suffix[2])
+    return None
+
+
+def symbol_sites(expr, strict, fixed=None):
+    """Locate free occurrences on one common coordinate system with binders."""
     require(expr.strip(), "empty formula")
+    def mask(m):
+        return " " * len(m[0])
+
     expr = re.sub(r"\\mathrm\{([a-zA-Z]+)\}",
-                  lambda m: " " if m[1] in INDICES or len(m[1]) == 1 else m[0], expr)
-    expr = re.sub(r"\\operatorname\{(?:rank|span|pen|tr|diag|supp)\}", " ", expr)
-    expr = re.sub(r"\\(?:begin|end)\{(?:cases|pmatrix|bmatrix)\}", " ", expr)
-    expr = strip_layout(expr)
+                  lambda m: mask(m) if m[1] in INDICES or len(m[1]) == 1 else m[0], expr)
+    expr = re.sub(r"\\operatorname\{(?:rank|span|pen|tr|diag|supp)\}", mask, expr)
+    expr = re.sub(r"\\(?:begin|end)\{(?:cases|pmatrix|bmatrix)\}", mask, expr)
     bound = binding_ranges(expr, strict)
-    first = expr.index(":=") + 2 if rhs_only else 0
-    free = set()
+    sites = {}
     for m in re.finditer(r"\\[^A-Za-z]|\\math(?:bb|cal|scr|sf|frak)\{[A-Za-z]\}|"
                          r"\\[A-Za-z]+|[A-Za-z]+|[^\x00-\x7F]", expr):
         tok = m[0]
@@ -531,10 +572,17 @@ def math_symbols(expr, strict, *, rhs_only=False):
             require(tok[1:] in GREEK or "{" in tok, f"unregistered math command {tok}")
         else:
             require(tok.isascii() and len(tok) == 1, f"unregistered text {tok!r} in formula")
-        if (m.start() >= first and tok not in PRIMITIVES and
-                not any(a <= m.start() < b for a, b in bound.get(tok, ()))):
-            free.add(tok)
-    return free
+        if fixed and (idx := NUMERIC_SCRIPT.match(expr, m.end())):
+            tok = fixed.get((tok, idx[1] or idx[2]), tok)
+        if tok not in PRIMITIVES and not any(a <= m.start() < b for a, b in bound.get(tok, ())):
+            sites[m.start()] = tok
+    return sites
+
+
+def math_symbols(expr, strict, *, rhs_only=False):
+    expr = normalize_math(strip_layout(expr))
+    first = expr.index(":=") + 2 if rhs_only else 0
+    return {sym for pos, sym in symbol_sites(expr, strict).items() if pos >= first}
 
 
 # Explicit conventions have no free variable head. Keep their operands in
@@ -554,45 +602,254 @@ def notation_uses(expr):
     return uses | {name for name, pattern in CONVENTIONS.items() if re.search(pattern, expr)}
 
 
-def compound_heads(expr, free, where):
-    """Read simple, indexed and operator heads, without guessing from RHS tokens."""
-    expr = strip_layout(expr)
-    bound = binding_ranges(expr, True)
-    heads = {}
-    for _, start, end, tokens in logical_groups(expr):
-        for i, t in enumerate(tokens):
+@dataclass(frozen=True)
+class Assignment:
+    start: int
+    op: int
+    end: int
+
+
+def assignments(expr, where):
+    """Find assignments in their own logical groups, preserving source order."""
+    scripts = [(m.end(), argument(expr, m.end())[1])
+               for m in re.finditer(r"[_^]\s*(?=\{)", expr)]
+    environments = []
+    for m in re.finditer(r"\\(begin|end)\{(?:cases|pmatrix|bmatrix)\}", expr):
+        if m[1] == "begin":
+            environments.append(m.start())
+        elif environments:
+            scripts.append((environments.pop(), m.end()))
+    records, boundaries = [], []
+    for opening, start, end, tokens in logical_groups(expr):
+        separators = [t for t in tokens if t[0] in {",", r"\colon"} | CONNECTIVES
+                      and not any(a <= t.start() < b for a, b in scripts)]
+        for t in tokens:
             if t[0] != "=" or expr[t.start()-1:t.start()] != ":":
                 continue
-            left = max((p.end() for p in tokens[:i] if p[0] in {",", r"\colon"}), default=start)
-            right = next((p.start() for p in tokens[i+1:] if p[0] == ","), end)
-            lhs = expr[left:t.start()-1].strip()
-            rhs = expr[t.end():right].strip()
-            require(rhs, f"{where}: missing definition body")
-            if m := INDEXED_SET.fullmatch(lhs):
-                name = m[1] + "_" + (m[2] or m[3])
-                args = []
-            elif m := re.fullmatch(r"([a-z])\s*" + CONVENTIONS[r"\top"] + r"\s*([a-z])", lhs):
-                name, args = r"\top", m.groups()
-            elif m := re.fullmatch(r"\\\|\s*([a-z])\s*\\\|", lhs):
-                name, args = r"\|\cdot\|", m.groups()
-            elif re.fullmatch(CONVENTIONS["0^0"], lhs):
-                name, args = "0^0", []
-            elif m := re.fullmatch(r"(\\sum|\\prod)\s*_\s*\{\s*([a-z])\s*\\in\s*\\varnothing\s*\}"
-                                   r"\s*([a-z])\s*\(\s*\2\s*\)", lhs):
-                name, args = m[1], [m[3]]
-                require(m[2] != m[3], f"{where}: shadowed operand")
-            else:
-                require(re.fullmatch(ATOM, lhs) and lhs in free, f"{where}: unsupported head {lhs}")
-                name, args = lhs, []
-            require(all(any(a <= left < b for a, b in bound.get(arg, ())) for arg in args),
-                    f"{where}: unbound notation operand")
-            require(name not in heads, f"{where}: repeated head {name}")
-            heads[name] = (t.start(), notation_uses(rhs) | (set(re.findall(ATOM, rhs)) & free))
-    require(len(heads) == expr.count(":="), f"{where}: check compound definitions")
-    for name, (pos, uses) in heads.items():
-        require(all(heads[s][0] < pos for s in uses & heads.keys()),
-                f"{where}: recursive or forward reference in definition of {name}")
-    return set(heads)
+            op = t.start()-1
+            left = max((p.end() for p in separators if p.end() <= op), default=start)
+            # A closed bracketed definition can be followed by a new row
+            # without an intervening comma.
+            left = max([left] + [b for b in boundaries if left < b <= op])
+            right = next((p.start() for p in separators if p.start() > op), end)
+            while left < op and expr[left].isspace():
+                left += 1
+            require(left < op and expr[op+2:right].strip(), f"{where}: missing definition head or body")
+            records.append(Assignment(left, op, right))
+            if opening in ("[", "("):
+                boundaries.append(end+1)
+    records.sort(key=lambda item: item.op)
+    require(len(records) == expr.count(":=") and all(a.end <= b.start for a,b in zip(records, records[1:])),
+            f"{where}: nested or ambiguous assignments")
+    return records
+
+
+def head_positions(lhs, offset):
+    """Find the head of a name, a decorated family or each component of a tuple."""
+    if lhs.startswith("{") and not lhs.startswith("{}"):
+        inner, end = argument(lhs, 0)
+        if inner and (not lhs[end:].strip() or lhs[end:].lstrip().startswith(("(", "_", "^"))):
+            yield from head_positions(inner, offset+lhs.find(inner, 1))
+            return
+    if lhs.startswith("("):
+        end = next(stop for op, start, stop, _ in logical_groups(lhs) if op == "(" and start == 1)
+        inner = lhs[1:end]
+        cuts = [t.start() for t in declaration_tokens(inner) if t[0] == ","]
+        if cuts and lhs[end+1:].lstrip().startswith("_"):
+            return  # a projection of a tuple, not simultaneous definitions
+        for start, stop in zip([0] + [p+1 for p in cuts], cuts+[len(inner)]):
+            yield from head_positions(inner[start:stop], offset+1+start)
+        return
+    lead = re.match(r"\s*(?:\\(?:bar|hat|widehat|tilde|widetilde|overline|underline|vec|dot|ddot)\s*"
+                    r"\{?\s*)?(" + ATOM + ")", lhs)
+    if lead:
+        yield offset + lead.start(1)
+
+
+def symbol_form(expr, pos):
+    """Identify accents, primes and scripts without swallowing a following atom."""
+    start = pos
+    head = re.compile(ATOM).match(expr, pos)
+    pos = head.end()
+    accent = re.search(r"\\(bar|hat|widehat|tilde|widetilde|overline|underline|vec|dot|ddot)"
+                       r"\s*(\{?)\s*$", expr[:start])
+    if accent and accent[2]:
+        close = re.compile(r"\s*\}").match(expr, pos)
+        if close:
+            pos = close.end()
+    primes = re.compile(r"\s*('*)").match(expr, pos)
+    pos = primes.end()
+    scripts = {}
+    for _ in range(2):
+        mark = re.compile(r"\s*([_^])\s*").match(expr, pos)
+        if not mark or mark[1] in scripts:
+            break
+        pos = mark.end()
+        if expr.startswith("{", pos):
+            value, pos = argument(expr, pos)
+        else:
+            token = re.compile(r"\\[a-zA-Z]+|.").match(expr, pos)
+            if not token:
+                break
+            value, pos = token[0], token.end()
+        scripts[mark[1]] = re.sub(r"\s+", "", value)
+    return (accent[1] if accent else "", primes[1], scripts.get("_"), scripts.get("^"))
+
+
+def subscript(expr, pos):
+    return symbol_form(expr, pos)[2]
+
+
+def check_local_order(expr, sites, where, review):
+    """Compare exact local names within a proof line, without inventing a ledger."""
+    declarations = {}
+    for row in assignments(expr, where):
+        for pos in head_positions(expr[row.start:row.op], row.start):
+            if pos in sites:
+                key = sites[pos], symbol_form(expr, pos)
+                declarations.setdefault(key, []).append((pos, row))
+    for pos, symbol in sites.items():
+        key = symbol, symbol_form(expr, pos)
+        matches = declarations.get(key)
+        if not matches:
+            continue
+        for i, (head, row) in enumerate(matches):
+            if row.op < pos < row.end:
+                lhs = re.sub(r"\s+", "", expr[head:row.op])
+                rhs = re.sub(r"\s+", "", expr[pos:row.end])
+                # A previously defined object can be extended to an
+                # argument, or a limit can extend a map to a larger space.
+                if ("(" in lhs and not rhs.startswith(lhs) and
+                        (i or re.search(r"\\lim(?![a-zA-Z])", expr[row.op:pos]))):
+                    review.add((where, symbol))
+                    continue
+                raise ValueError(f"{where}: recursive local definition of {symbol}")
+        first = matches[0][0]
+        if pos < first:
+            require(re.match(r"\s*\\colon\b", expr[pos+len(symbol):]) and r"\to" in expr[pos:first],
+                    f"{where}: forward reference to local symbol {symbol}")
+
+
+def convention(lhs, where):
+    """Only operator assignments whose operands are bound can define notation."""
+    if re.fullmatch(CONVENTIONS["0^0"], lhs):
+        return "0^0", ()
+    if m := re.fullmatch(r"([a-z])\s*" + CONVENTIONS[r"\top"] + r"\s*([a-z])", lhs):
+        return r"\top", (m.start(1), m.start(2))
+    if m := re.fullmatch(r"\\\|\s*([a-z])\s*\\\|", lhs):
+        return r"\|\cdot\|", (m.start(1),)
+    if m := re.fullmatch(r"(\\sum|\\prod)\s*_\s*\{\s*([a-z])\s*\\in\s*\\varnothing\s*\}"
+                         r"\s*([a-z])\s*\(\s*\2\s*\)", lhs):
+        require(m[2] != m[3], f"{where}: shadowed operand")
+        return m[1], (m.start(3),)
+    return None
+
+
+def indexed_dependency(expr, row, use, index, target, known, branches):
+    """Recognize structural recursion only. Bounds and termination need review."""
+    if target is None:
+        return None in known and index is not None
+    if target == index:
+        # Componentwise extension of an operator already defined on scalars.
+        # The operand, not the operator's own index, gains a bound index.
+        operand = re.search(r"\s([A-Za-z])\s*\(", expr[row.start:row.op])
+        return bool(known and operand and re.search(
+            r"\s" + operand[1] + r"\s*_", expr[use:row.end]) and
+            re.search(r"\)\s*_\s*\{[^{}]*\\in\b", expr[use:row.end]))
+    if target in known:
+        return True
+    if known and index and re.search(r"[a-zA-Z]\s*[+-]", target + " " + index):
+        return True
+    # Indexed collections: the enclosing tuple ranges over components
+    # explicitly specified in the same definition.
+    if len(branches) > 1 and re.search(r"\)\s*_\s*\{[^{}]*\\in\b", expr[use:row.end]):
+        return "," in target and any(b and "," in b for b in branches)
+    # A branch may specialize a previous multi-index family.
+    if "," in target and any(k and k.split(",")[0] == target.split(",")[0]
+                             and k.count(",") == target.count(",") for k in known):
+        return True
+    # Guarded mutual recurrences must have a separate terminal branch.
+    before, after = expr[row.op:use], expr[use:row.end]
+    return (r"\begin{cases}" in before and r"\end{cases}" in after
+            and re.search(r"[a-zA-Z][+-]", target) and
+            any(b and "," in b for b in branches))
+
+
+def definition_heads(expr, sites, where, existing, requested, review=None):
+    """Derive introductions from LHS positions before consulting the symbol ledger.
+
+    A literal operator convention may be registered separately. Ordinary
+    subscripted families still share a base symbol. Neither choice makes
+    a symbol occurring only in an argument, domain or RHS a declaration.
+    """
+    records = assignments(expr, where)
+    heads, conventions = {}, {}
+    explicit = bool(requested & CONVENTIONS.keys() or re.search(CONVENTIONS["0^0"] + r"\s*:=", expr))
+    for row in records:
+        lhs = expr[row.start:row.op].rstrip()
+        special = convention(lhs, where)
+        require(not re.fullmatch(ATOM, lhs) or row.start in sites,
+                f"{where}: empty, bound or reserved head {lhs}")
+        require(not re.match(ATOM + r"\s*(?:[+\-=<>]|\\(?:times|cdot|in)\b)", lhs)
+                and (not lhs[0].isdigit() or special), f"{where}: invalid definition head {lhs}")
+        if special and explicit:
+            name, args = special
+            require(all(row.start+i not in sites for i in args), f"{where}: unbound operand of {name}")
+            require(name not in conventions, f"{where}: repeated head {name}")
+            conventions[name] = row
+            continue
+        if m := INDEXED_SET.fullmatch(lhs):
+            name = m[1] + "_" + (m[2] or m[3])
+            if explicit or name in requested:
+                require(name not in conventions, f"{where}: repeated head {name}")
+                conventions[name] = row
+        for pos in head_positions(lhs, row.start):
+            name = sites.get(pos)
+            if name is None:
+                continue  # a bound operand or an operator, not a free declaration
+            if name in existing:
+                require(any(symbol_form(expr, pos)), f"{where}: redefinition of {name}")
+                continue
+            heads.setdefault(name, []).append((pos, row))
+
+    for row in records:
+        rhs = expr[row.op+2:row.end]
+        for name in notation_uses(rhs) & conventions.keys():
+            require(conventions[name].op < row.op, f"{where}: recursive or forward reference to {name}")
+
+    for name, definitions in heads.items():
+        declared = {pos for pos, _ in definitions}
+        branches = [subscript(expr, pos) for pos, _ in definitions]
+        known = set()
+        for pos, row in definitions:
+            index = subscript(expr, pos)
+            lhs = expr[row.start:row.op].strip()
+            require(not (known and (lhs == name or (index and index.isdigit() and index in known))),
+                    f"{where}: repeated definition of {name}")
+            # A family can have a terminal or initial value and then a
+            # shifted recurrence. Its current branch cannot use itself.
+            for use, token in sites.items():
+                if token != name or use in declared:
+                    continue
+                if use < definitions[0][0]:
+                    signature = re.match(r"\s*\\colon\b", expr[use+len(name):])
+                    owner = next((a for a in records if a.op < use < a.end), None)
+                    if owner and indexed_dependency(expr, owner, use, None, subscript(expr, use),
+                                                    set(), branches):
+                        if review is not None:
+                            review.add((where, name))
+                        continue
+                    require(not owner and signature and r"\to" in expr[use:definitions[0][0]],
+                            f"{where}: forward reference to {name}")
+                if row.op < use and (use < row.end or len(records) == 1):
+                    target = subscript(expr, use)
+                    require(len(definitions) > 1 and indexed_dependency(
+                            expr, row, use, index, target, known, branches),
+                            f"{where}: recursive or forward reference to {name} in {lhs}")
+                    if review is not None and (target not in known or target == index):
+                        review.add((where, name))
+            known.add(index)
+    return set(heads) | set(conventions)
 
 
 def derivative_predicate(match, term, where):
@@ -643,10 +900,17 @@ class Audit:
         self.books = entries_by(table(self.folder, "sources"), "source")
         self.sources, self.book_keys, self.term_use = {}, set(), {}
         self.entries, self.groups, self.symbols, self.labels = {}, {}, {}, {}
+        self.premise_keys = set()
+        self.fixed = {}
+        self.recursions = set()
+        self.review_lines = {}
+        self.line = None
+        self.known_heads = set()
         self.readers = {}
         self.conditions, self.order, self.scope = {}, {}, {}
         self.clauses, self.proofs, self.equations = {}, {}, {}
         self.step_labels = []
+        self.proof_steps = {}
         self.shared = {}
         self.printed_count = self.star_count = 0
         self.deps, self.uses = {}, {}
@@ -760,8 +1024,15 @@ class Audit:
                     self.labels[where + ":" + letter] = (self.labels[where][0] + f"({letter})", "")
         else:
             expr = formula_body(expr, where, aligned=aligned)
+        fixed = self.fixed.copy()
         if role == "Let":
-            subjects = set().union(*(declaration_heads(body, where, local)
+            if not self.proof and self.manifest is not None and not local:
+                for name in self.manifest["entries"][where]["introduces"]:
+                    if literal := numeric_name(normalize_math(name)):
+                        require(literal not in fixed and literal[0] not in self.symbols,
+                                f"{where}: duplicate or ambiguous fixed index {name}")
+                        fixed[literal] = name
+            subjects = set().union(*(declaration_heads(body, where, local, fixed=fixed)
                                      for body in (parts.values() or [expr])))
             require(not subjects & (local | external), f"{where}: family used in its own index header")
             expr = expr.replace(r"\text{be a set}", " ")
@@ -779,7 +1050,23 @@ class Audit:
             if role in {"Since", "Then"}:
                 check_inference(expr, where, predicate=bool(predicates), fact=role == "Since",
                                 reasoned=reasoned)
-        free = (math_symbols(expr, not self.proof or role == "Since") - local) | external
+        expr = normalize_math(strip_layout(expr))
+        sites = symbol_sites(expr, not self.proof or role == "Since", fixed)
+        free = (set(sites.values()) - local) | external
+        if role == "Define":
+            review = set()
+            if self.proof:
+                check_local_order(expr, sites, where, review)
+            else:
+                requested = set(self.manifest["entries"][where]["introduces"]) if self.manifest else set()
+                heads = definition_heads(expr, sites, where, self.known_heads, requested, review)
+                self.known_heads.update(heads)
+            self.recursions.update(review)
+            for item in review:
+                if self.line is not None:
+                    self.review_lines.setdefault(item, []).append(self.line)
+        if role == "Let" and not self.proof:
+            self.known_heads.update(subjects)
         if self.manifest is None:
             return
         free |= notation_uses(expr) & self.symbols.keys()
@@ -797,12 +1084,10 @@ class Audit:
         if active is None:
             record = self.manifest["entries"][where]
             new = record["introduces"]
-            # An indexed use alone still permits the usual base-symbol record.
-            # A purely numeric convention has no base to which it can be charged.
-            if role == "Define" and (not set(new) <= free or
-                                     re.search(CONVENTIONS["0^0"] + r"\s*:=", expr)):
-                heads = compound_heads(expr, free, where)
-                require(heads == set(new), f"{where}: check introduced symbols against definition heads")
+            if role == "Define":
+                require(heads == set(new), f"{where}: check introduced symbols, "
+                        f"missing from manifest {sorted(heads-set(new))}, "
+                        f"not definition heads {sorted(set(new)-heads)}")
                 free |= heads
             require(len(new) == len(set(new)), f"{where}: check introduced symbols for duplicates")
             require(set(new) <= free,
@@ -815,17 +1100,16 @@ class Audit:
                 require(sym not in self.symbols, f"{where}: redefinition of {sym}")
             if role == "Define":
                 require(new, f"{where}: a definition must introduce a symbol")
-                if expr.count(":=") == 1:
-                    rhs = math_symbols(expr, False, rhs_only=True)
-                    for sym in new:
-                        require(sym not in rhs, f"{where}: check recursive definition of {sym}")
             free -= set(new)
             needs = record["needs"]
             require(len(needs) == len(set(needs)) and set(needs) <= self.conditions.keys(),
                     f"{where}: missing, cyclic or forward dependency")
-            require(all(self.symbols.get(s) in needs for s in free),
+            require(free <= self.symbols.keys(),
                     f"{where}: undeclared or missing dependency {sorted(free - self.symbols.keys())}")
+            missing = {s: self.symbols[s] for s in sorted(free) if self.symbols[s] not in needs}
+            require(not missing, f"{where}: missing dependency (symbol -> entry) {missing}")
             self.symbols.update(dict.fromkeys(new, where))
+            self.fixed = fixed
             self.conditions[where] = set().union(*(self.conditions[n] for n in needs))
             if role in PREMISE_ROLES:
                 self.conditions[where].add(where)
@@ -836,6 +1120,10 @@ class Audit:
 
     def usage_lines(self):
         """Evidence for expansion and local binding, never a frequency cutoff."""
+        for key, symbol in sorted(self.recursions):
+            lines = self.review_lines.get((key, symbol), [])
+            site = " at line " + ", ".join(map(str, lines)) if lines else ""
+            yield f"Review definition {key} ({symbol}){site}: verify branch coverage and dependency order."
         yield "Statement symbols and direct uses (entry or clause keys)"
         for symbol, key in self.symbols.items():
             sites = ", ".join(self.readers.get(symbol, ())) or "-"
@@ -853,6 +1141,8 @@ class Audit:
 
     def declare(self, c):
         name, expr = c.args[0], c.args[-1]
+        if self.manifest is not None:
+            require(name in self.manifest["entries"], f"{name}: missing manifest entry")
         kind = c.name
         require(kind not in PREMISE_ROLES or self.group,
                 f"{name}: put {kind} inside a named assumption group")
@@ -888,6 +1178,7 @@ class Audit:
                 "an assumption must start and end with a premise")
         require(members == [k] if len(members)==1 else k not in members, "check singleton key")
         self.groups[k] = {"key": k, "members": members}
+        self.premise_keys.update(members)
         self.order[k] = self.order[members[0]]
         if members != items:
             self.groups[k]["entries"] = items
@@ -903,7 +1194,7 @@ class Audit:
             if k in self.groups:
                 members = self.groups[k]["members"]
             else:
-                require(self.entries.get(k) in PREMISE_ROLES, f"{self.clause()}: not a prior A: {k}")
+                require(k in self.premise_keys, f"{self.clause()}: not a prior A: {k}")
                 members = [k]
             expanded.extend(members)
         require(expanded == sorted(set(expanded), key=self.order.__getitem__),
@@ -1083,6 +1374,7 @@ class Audit:
         elif n == "Step":
             self.steps += 1
             self.step_labels.append(f"step:{self.proof}:{self.steps}")
+            self.proof_steps[self.proof] = self.steps
         else:
             require(n in PROOF_LINES | INFERENCES, f"unexpected {n} in proof")
             name = self.clause()
@@ -1132,8 +1424,19 @@ class Audit:
             if ":" in clause:
                 require(all(r"\newlabel{"+x+clause+"}" in aux for x in ("stmt:", "proofpart:")),
                         "uncompiled part links: "+clause)
+        # Independent parsers may supply ordered per-proof counts. Both
+        # representations come from source, never from the compiled labels.
+        compiled = re.findall(r"\\newlabel\{(step:[^{}]+)\}", aux)
+        expected = self.step_labels
+        if self.proof_steps:
+            require(all(isinstance(k, str) and re.fullmatch(KEY, k) and type(n) is int and n >= 0
+                        for k, n in self.proof_steps.items()), "invalid source Step counts")
+            require(sum(self.proof_steps.values()) == len(compiled), "wrong compiled Step count")
+            counted = [f"step:{k}:{i}" for k, n in self.proof_steps.items() for i in range(1, n+1)]
+            require(not expected or expected == counted, "inconsistent source Step records")
+            expected = counted
         steps = re.findall(r"\\newlabel\{(step:[^{}]+)\}\{\{[^{}]*\}\{\d+\}\{[^{}]*\}\{([^{}]+)\}", aux)
-        require(re.findall(r"\\newlabel\{(step:[^{}]+)\}", aux) == self.step_labels
+        require(compiled == expected
                 == [name for name, _ in steps] and len({dest for _, dest in steps}) == len(steps),
                 "missing, stale or duplicate compiled Step labels or destinations")
 
@@ -1146,15 +1449,29 @@ class Audit:
                 "standard template check stopped before the body: "
                 "use the standard class, title, and contents without local overrides")
         title(re.search(r"\\title\{([^{}]+)\}", clean(head))[1])
+        if self.manifest is not None:
+            validate_manifest(self.manifest)
         front, marker, body = clean(tail).partition(r"\MainStatements")
         require(marker and body.endswith(r"\end{document}"), "missing main statements or document end")
         self.front(front.strip())
         self.stage = "main"
-        for c in parse(body.removesuffix(r"\end{document}")):
-            if self.stage.startswith("proof"):
-                self.proof_command(c)
-            else:
-                self.statement(c)
+        # Removing comments preserves newlines. Report the enclosing command
+        # even when a multiline argument is normalized before parsing.
+        line = tex[:len(tex)-len(tail)].count("\n") + 1
+        raw = re.sub(r"(?<!\\)%[^\n]*", "", tail)
+        line += raw.partition(marker)[0].count("\n")
+        previous = 0
+        for c in parse(body.removesuffix(r"\end{document}"), first_line=line):
+            line += body.count("\n", previous, c.offset)
+            self.line = line
+            previous = c.offset
+            try:
+                if self.stage.startswith("proof"):
+                    self.proof_command(c)
+                else:
+                    self.statement(c)
+            except ValueError as exc:
+                raise ValueError(f"line {line}, \\{c.name}: {exc}") from exc
         require(not self.proof and not self.group and not self.result and self.proofs
                 and list(self.proofs) == list(self.scope) and
                 [p for parts in self.proofs.values() for p in parts] == list(self.clauses),
@@ -1186,21 +1503,14 @@ def audit_note(tex, manifest=None, *, folder=HOME, aux=None):
 
 def diagnose_usage(tex, manifest):
     """Compare literal premise lists with a manifest, without interpreting project macros."""
+    validate_manifest(manifest, diagnostic=True)
     note = Audit(HOME, None)
-    groups, expected = manifest.get("groups"), manifest.get("clauses")
-    require(isinstance(groups, list) and isinstance(expected, list) and expected,
-            "expected groups and nonempty clauses")
-    for group in groups:
-        require(isinstance(group, dict), "invalid group")
-        name, members = group.get("key"), group.get("members")
-        require(isinstance(name, str) and key(name) not in note.order and
-                isinstance(members, list) and members and
-                (members == [name] if len(members) == 1 else name not in members),
-                f"invalid or repeated group {name}")
+    expected = manifest["clauses"]
+    for group in manifest["groups"]:
+        name, members = group["key"], group["members"]
         for m in members:
-            require(isinstance(m, str) and key(m) not in note.order, f"invalid or repeated member {m}")
             note.order[m] = len(note.order)
-            note.entries[m] = "Let"  # A membership only. No declaration role inferred.
+            note.premise_keys.add(m)
         note.order[name] = note.order[members[0]]
         note.groups[name] = group
 
@@ -1262,12 +1572,7 @@ def diagnose_usage(tex, manifest):
     observed = list(note.clauses.values())
     require(len(observed) == len(expected), "check clause coverage")
     for actual, record in zip(observed, expected):
-        require(isinstance(record, dict) and record.get("name") == actual["name"]
-                and isinstance(record.get("references"), list)
-                and all(isinstance(k, str) for k in record["references"])
-                and note.expand_references(record["references"]) == record.get("premises")
-                and record["premises"] == actual["premises"]
-                and record.get("unconditional", False) is (not actual["premises"]),
+        require(record["name"] == actual["name"] and record["premises"] == actual["premises"],
                 f"{actual['name']}: check clause key, references and expanded premises")
         if record["references"] != actual["references"]:
             actual["manifest_references"] = record["references"]
@@ -1302,7 +1607,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         tex = args.tex.read_text(encoding="utf-8-sig")
-        manifest = json.loads(args.manifest.read_text(encoding="utf-8-sig"))
+        manifest = load_json(args.manifest)
         require(isinstance(manifest, dict), "expected an independent manifest")
         if args.diagnose_usage:
             require(not (args.aux or args.audit or args.export or args.usage),
@@ -1334,9 +1639,13 @@ if __name__ == "__main__":
                 stream.write(exported)
         if args.usage:
             print("\n".join(report.usage_lines()))
+        elif report.recursions:
+            print(f"Review {len(report.recursions)} definitions for branch coverage and dependency "
+                  "order. Use --usage to list them.")
         print(f"PASS {len(report.scope)} results, {len(report.clauses)} clauses, "
               f"{report.printed_count} printed A references, {report.star_count} (*) links, "
               f"{sum(len(v['premises']) for v in report.clauses.values())} expanded premises. "
               f"{review} Static checks only. Verify mathematical scope and rendered links separately.")
     except (ValueError, OSError) as exc:
-        parser.error(str(exc))
+        source = args.manifest if str(exc).startswith("manifest ") else args.tex
+        parser.error(str(exc) if str(exc).startswith(str(args.manifest)) else f"{source}: {exc}")

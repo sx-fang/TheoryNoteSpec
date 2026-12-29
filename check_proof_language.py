@@ -13,6 +13,7 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
+from note_manifest import load_json
 
 HOME = Path(__file__).resolve().parent
 MATH = set("""Lambda Longleftrightarrow Longrightarrow Longleftarrow Omega Phi aleph
@@ -270,8 +271,8 @@ if __name__ == '__main__':
     cli.add_argument('tex',type=Path)
     cli.add_argument('--metadata',type=Path)
     args=cli.parse_args()
-    metadata=json.loads(args.metadata.read_text(encoding='utf8')) if args.metadata else None
     try:
+        metadata=load_json(args.metadata) if args.metadata else None
         print(json.dumps(check_proofs(args.tex.read_text(encoding='utf8'),metadata=metadata),indent=2))
-    except ValueError as exc:
-        cli.error(str(exc))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        cli.error(f"{args.tex}: {exc}")
