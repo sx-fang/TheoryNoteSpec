@@ -3,11 +3,14 @@ from pathlib import Path
 import copy
 import json
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
-from check_note import (Audit, audit_note, declaration_heads, family_indices, formula_body, formula_parts,
-                        math_symbols, standalone)
+from check_note import (Audit, audit_note, declaration_heads, diagnose_usage, family_indices,
+                        formula_body, formula_parts, math_symbols, standalone)
 from check_premises import check_rows
 from check_proof_language import approved_terms, check_proofs, table
 from check_reading_guide import check_guide, template
@@ -908,6 +911,134 @@ class TemplateChecks(unittest.TestCase):
             formula_body(r"&P\lor\\&Q", "test", aligned=True)
         with self.assertRaises(ValueError):
             formula_parts(r"\FormulaParts{}{\FormulaPart{a}{P\land\\Q}\FormulaPart{b}{R}}", "test")
+
+    def test_compound_definition_heads(self):
+        expr = r"""\FormulaParts{}{
+          \FormulaPart{a}{\mathbb{N} := \{1,2,\ldots\},\quad \mathbb{N}_{0} := \mathbb{N}\cup\{0\}}
+          \FormulaPart{b}{\forall k\in\mathbb{N},\ \forall v,w\in\mathbb{R}^k\colon
+            v^{\top}w := \sum_{i=1}^k v_i w_i}
+          \FormulaPart{c}{\forall k\in\mathbb{N},\ \forall v\in\mathbb{R}^k\colon
+            \|v\| := \sqrt{v^{\top}v}}
+          \FormulaPart{d}{0^{0} := 1,\quad
+            \bigl(\forall k\in\mathbb{N},\ \forall f\in(\mathbb{R}^k)^{\varnothing}\colon
+            \sum_{j\in\varnothing} f(j) := 0\bigr),\quad
+            \forall f\in\mathbb{R}^{\varnothing}\colon \prod_{j\in\varnothing} f(j) := 1}}"""
+        names = [r"\mathbb{N}", r"\mathbb{N}_0", r"\top", r"\|\cdot\|", "0^0", r"\sum", r"\prod"]
+
+        def declare(text, heads):
+            note = Audit(ROOT, {"entries": {"index": {"introduces": heads, "needs": []}}})
+            note.labels["index"] = ("D1", "")
+            note.formula(text, "index", "Define")
+            return note
+
+        note = declare(expr, names)
+        self.assertEqual(list(note.symbols), names)
+        indexed = (r"\mathbb{N} := \{1,2,\ldots\},\quad \mathbb{N}_0 := \mathbb{N}\cup\{0\},"
+                   r"\quad\forall j\in\mathbb{N}_0\colon [j] := \{1,\ldots,j\}")
+        self.assertEqual(declare(indexed, names[:1]).symbols, {r"\mathbb{N}": "index"})
+        note.formula(r"0^0 \in \mathbb{N}_0", "use", "Then", set())
+        self.assertEqual(set(note.readers), {r"\mathbb{N}", r"\mathbb{N}_0", "0^0"})
+        for bad in [names[:i] + names[i+1:] for i in range(len(names))] + [
+                names[:1], names + ["j"], names + [r"\sqrt"], names + ["0^0"]]:
+            with self.subTest(heads=bad), self.assertRaises(ValueError):
+                declare(expr, bad)
+        for old, new in [(r"\|v\|", r"\|w\|"), ("f(j)", "f(k)"), ("w_i", "z_i"),
+                         ("0^{0} := 1", "0^0 := 0^{0}"), (r"\prod", r"\sum"),
+                         (r"\mathbb{N}_{0}", r"\mathbb{N}_{1}"), ("v,w", "v"),
+                         (r"\sqrt{v^{\top}v}", r"\|v\|"), (r"\sqrt", r"\unknown"),
+                         (r"\{1,2,\ldots\}", r"\{0^0\}")]:
+            with self.subTest(change=new), self.assertRaises(ValueError):
+                declare(expr.replace(old, new, 1), names)
+
+    def test_usage_diagnostic_is_separate(self):
+        custom = TEX.replace(r"\documentclass{theorynote}", r"\documentclass{article}")
+        self.assertEqual(diagnose_usage(custom, DATA), DATA["clauses"])
+        with self.assertRaises(ValueError):
+            audit_note(custom, DATA)
+        for text in [custom.replace(FIRST, r"\Premises{*,path,window}"),
+                     custom.replace(SECOND, r"\Premises{vanishing}"),
+                     custom.replace(FIRST, r"\Premises{*,unknown}"),
+                     custom.replace(SHARED, ""), custom.replace(r"\ResultPart{b}", ""),
+                     custom.replace(FIRST, r"\Premises{*,bound,interval}"),
+                     custom.replace(r"\MainStatements", r"\MainStatements\Premises{space}")]:
+            with self.assertRaises(ValueError):
+                diagnose_usage(text, DATA)
+        for field in ("name", "references", "premises"):
+            data = copy.deepcopy(DATA)
+            del data["clauses"][0][field]
+            with self.assertRaises(ValueError):
+                diagnose_usage(custom, data)
+
+    def test_diagnose_visible_keys_even_when_expansion_agrees(self):
+        src = r"""\begin{document}
+        \begin{example}[Title]\label{st:x}
+        \SharedPremises{space}\statementpart{st:x}{a}\Premises{*,self,factor,rate}
+        \statementpart{st:x}{b}\Premises{*}\end{example}
+        \begin{lemma}[Title]\label{y}\textbf{Then}\end{lemma}\end{document}"""
+        data = dict(groups=DATA["groups"][:2], clauses=[
+            dict(name="st:x:a", references=["space", "map"], premises=["space", "self", "factor", "rate"]),
+            dict(name="st:x:b", references=["space"], premises=["space"]),
+            dict(name="y", references=[], premises=[], unconditional=True)])
+        a, b, c = diagnose_usage(src, data)
+        self.assertEqual(a["manifest_references"], ["space", "map"])
+        self.assertEqual(a["references"], a["premises"])
+        self.assertNotIn("manifest_references", b)
+        self.assertFalse(c["premises"])
+        with self.assertRaises(ValueError):
+            diagnose_usage(src.replace("self,factor,rate", "self,factor"), data)
+
+    def test_diagnostic_cannot_accept_or_export(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tex = Path(folder) / "custom.tex"
+            export = tex.with_name("standalone.tex")
+            tex.write_text(TEX, encoding="utf-8")
+
+            def run(*args):
+                return subprocess.run([sys.executable, "-B", "-X", "utf8", ROOT / "check_note.py",
+                                       tex, BASE.with_suffix(".json"), *args],
+                                      capture_output=True, encoding="utf-8")
+
+            result = run("--diagnose-usage")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("DIAGNOSTIC ONLY", result.stdout)
+            self.assertNotIn("PASS", result.stdout)
+            for option in ["--usage", "--audit", "--aux", "--export"]:
+                args = [option] if option == "--usage" else [option, export]
+                self.assertNotEqual(run("--diagnose-usage", *args).returncode, 0)
+            self.assertIn("theorynote.cls", run("--usage", "--export", export).stderr)
+            self.assertFalse(export.exists())
+            tex.write_text(TEX.replace(FIRST, r"\Premises{*,interval,bound}"), encoding="utf-8")
+            result = run("--diagnose-usage")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("DIFFERENT manifest references", result.stdout)
+            self.assertIn("identical expansions", result.stderr)
+            self.assertNotIn("PASS", result.stdout)
+
+    def test_compiled_steps_must_follow_source(self):
+        note = Audit(ROOT, None)
+        note.step_labels = ["step:example:1", "step:example:2"]
+        first = r"\newlabel{step:example:1}{{1}{3}{Proofs}{a}{}}"
+        second = r"\newlabel{step:example:2}{{1}{4}{Proofs}{b}{}}"
+        note.check_aux(first + second)
+        for bad in [first, second + first, first + first, first + second.replace("{b}", "{a}"),
+                    first + second.replace("{4}", "{}"), first + second + second]:
+            with self.assertRaisesRegex(ValueError, "Step"):
+                note.check_aux(bad)
+
+    def test_legacy_logic_indent_is_math_only(self):
+        tex = r"""\section{Proofs}\begin{proof}
+        \textbf{Then} \[\begin{aligned}x=1\\\LogicIndent \land y=2\end{aligned}\]
+        \end{proof}\end{document}"""
+        self.assertEqual(check_proofs(tex)["logic"]["Then"], 1)
+        for bad in (r"\LogicIndentExtra", r"\LogicIndent prose", r"\text{because}"):
+            with self.assertRaises(ValueError):
+                check_proofs(tex.replace(r"\LogicIndent", bad))
+        with self.assertRaises(ValueError):
+            check_proofs(tex.replace(r"\[", r"\LogicIndent \["))
+        with self.assertRaises(ValueError):
+            check_proofs(r"\renewcommand{\LogicIndent}{words}" + tex)
+        with self.assertRaises(ValueError):
+            formula_body(r"\FormulaRows{x=1\\\land\LogicIndent y=2}", "bad")
 
     def test_usage_separates_direct_uses_from_expanded_premises(self):
         note = audit_note(TEX, DATA)

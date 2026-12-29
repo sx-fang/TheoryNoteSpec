@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unicodedata
 import unittest
@@ -48,6 +49,55 @@ SOURCE = r"""\documentclass{theorynote}
 \end{assumption}
 \end{document}
 """
+
+
+def proof_targets(pdf, aux):
+    """Check printed headings against the standard class's aux and PDF coordinates."""
+    names = dict(re.findall(r"\\newlabel\{res:([^{}]+)\}\{\{([^{}]+)\}", aux))
+    targets = re.findall(
+        r"\\newlabel\{((?:pr|step|proofpart):[^{}]+)\}\{\{[^{}]*\}\{(\d+)\}\{[^{}]*\}\{([^{}]+)\}", aux)
+    keys = [key for key, _, _ in targets]
+    if (not names or len(set(keys)) != len(keys) or
+            len({dest for _, _, dest in targets}) != len(keys) or
+            [k[3:] for k in keys if k.startswith("pr:")] != list(names) or
+            keys != re.findall(r"\\newlabel\{((?:pr|step|proofpart):[^{}]+)\}", aux)):
+        raise ValueError("missing, malformed, stale or duplicate proof targets")
+    # Page geometry cannot establish the semantic owner of a step. Check
+    # numbering within each label prefix here. check_note checks source order.
+    counters = {}
+    parts = re.findall(r"\\newlabel\{stmt:([^{}]+)\}", aux)
+    if [k.split(":", 1)[1] for k in keys if k.startswith("proofpart:")] != parts:
+        raise ValueError("statement and proof parts do not match")
+    for key, number, dest in targets:
+        kind, suffix = key.split(":", 1)
+        if kind == "pr":
+            expected = names[suffix].replace(" ", "") + "."
+        else:
+            owner, index = suffix.rsplit(":", 1)
+            if kind == "step":
+                counters[owner] = counters.get(owner, 0) + 1
+                if str(counters[owner]) != index:
+                    raise ValueError(f"{key}: unexpected Step number")
+            expected = "Step" + index if kind == "step" else f"({index})"
+        if not 1 <= int(number) <= len(pdf.pages):
+            raise ValueError(f"{key}: invalid aux page {number}")
+        page = pdf.pages[int(number)-1]
+        target = resolve1(pdf.doc.get_dest(dest.encode()))
+        view = resolve1(target["D"]) if isinstance(target, dict) else target
+        if view[0].objid != page.page_obj.pageid:
+            raise ValueError(f"{key}: destination outside aux page {number}")
+        x, y = view[2:4]
+        # A named destination sits just above its first glyph. Match the
+        # complete heading on that baseline, never a later occurrence.
+        first = next((c for c in page.chars if abs(c["x0"]-x) < 1 and 0 <= y-c["y1"] < 10), None)
+        if not first:
+            raise ValueError(f"{key}: no visible heading at destination on page {number}")
+        line = sorted((c for c in page.chars if x-1 < c["x0"] < x+115
+                       and abs(c["matrix"][5]-first["matrix"][5]) < .5), key=lambda c: c["x0"])
+        text = "".join(c["text"].strip() for c in line)
+        if not re.match(re.escape(expected) + (r"(?!\d)" if kind == "step" else ""), text):
+            raise ValueError(f"{key}: expected {expected} on page {number}, found {text[:24]}")
+    return len(keys)
 
 
 class Layout(unittest.TestCase):
@@ -129,6 +179,94 @@ class Layout(unittest.TestCase):
                 self.assertGreater(len(line), 1, "isolated period")
                 self.assertAlmostEqual(line[-2]["x1"], line[-1]["x0"], delta=1)
         return rows
+
+    def test_visible_proof_and_step_numbers(self):
+        source = r"""\documentclass{theorynote}
+\geometry{paperwidth=106mm,paperheight=110mm}
+\begin{document}\pagestyle{empty}
+\MainStatements
+\begin{lemma}{Identity}{identity}\Then{1=1}\end{lemma}
+\Proofs\MainProofs
+\begin{noteproof}{identity}
+\Step\ProofSince{1=1}{1=1}
+\clearpage\noindent\rule{0pt}{\dimexpr\textheight-7pt\relax}X\par
+\Step\ProofBy{\StepRef{1}}{1=1}
+\raggedright
+"""
+        # Leave just enough space for "Step" alone. Exercise two-digit numbers
+        # both in the heading and in the incoming link.
+        for i in range(3, 13):
+            source += r"\noindent\makebox[\dimexpr\linewidth-28pt]{X\hfill}\allowbreak"
+            source += rf"\Step\ProofBy{{\StepRef{{{i-1}}}}}{{1=1}}" + "\n"
+        source += r"""\noindent\makebox[\dimexpr\linewidth-28pt]{X\hfill}\allowbreak\StepRef{12}
+\end{noteproof}\end{document}"""
+        with tempfile.TemporaryDirectory() as folder:
+            path, aux = self.compile_fixture(folder, source)
+            labels = re.findall(
+                r"\\newlabel\{((?:pr|step):identity(?::\d+)?)\}\{\{[^{}]*\}\{(\d+)\}\{[^{}]*\}\{([^{}]+)\}", aux)
+            self.assertEqual(len(labels), 13)
+            with pdfplumber.open(path) as pdf:
+                self.assertEqual(proof_targets(pdf, aux), 13)
+                with self.assertRaises(ValueError):
+                    proof_targets(pdf, aux.replace(labels[1][2] + "}", labels[2][2] + "}", 1))
+                # The proof title and its first step are on the same line.
+                # A page-only test would miss their exchanged destinations.
+                a, b = (row[2] + "}" for row in labels[:2])
+                swapped = aux.replace(a, "TEMP}").replace(b, a).replace("TEMP}", b)
+                with self.assertRaisesRegex(ValueError, "expected Lemma1"):
+                    proof_targets(pdf, swapped)
+                with self.assertRaises(ValueError):
+                    proof_targets(pdf, aux.replace("Lemma 1", "Lemma 9"))
+                rows = [row for p in pdf.pages[1:] for row in self.baselines(p.chars)]
+                self.assertEqual(sum(text.count("Step") for text, _ in rows), 24)
+                printed_numbers = [int(n) for text, _ in rows for n in re.findall(r"Step(\d+)", text)]
+                self.assertEqual(sorted(printed_numbers), sorted(list(range(1, 13)) * 2))
+                printed = {}
+                for text, chars in rows:
+                    for m in re.finditer(r"Lemma1\.|Step(\d+)(?=By|Since)", text):
+                        name = "step:identity:" + m[1] if m[1] else "pr:identity"
+                        self.assertNotIn(name, printed)
+                        printed[name] = chars[m.start()]
+                self.assertLess(printed["step:identity:1"]["page_number"],
+                                printed["step:identity:2"]["page_number"])
+                for label, page, dest in labels:
+                    char = printed[label]
+                    self.check_landing(pdf, label, page, dest, char["page_number"])
+                    view = resolve1(pdf.doc.get_dest(dest.encode()))
+                    view = resolve1(view["D"]) if isinstance(view, dict) else view
+                    self.assertAlmostEqual(view[2], char["x0"], delta=1, msg=label)
+                    self.assertTrue(0 <= view[3] - char["y1"] < 10, label)
+                links = [a["data"]["A"]["D"] for p in pdf.pages[1:] for a in p.annots]
+                self.assertEqual([d.decode() if isinstance(d, bytes) else d for d in links[1:]],
+                                 [dest for _, _, dest in labels[1:]])
+
+    def test_full_source_locators(self):
+        source = r"""\documentclass{theorynote}
+\begin{document}\pagestyle{empty}
+\begin{sources}
+\Source{conditional}{conditional expectation}{\(\mathbb{E}[X \mid \mathcal{G}],\ \mathbb{E}[X \mid Y]\)}{Klenke 2014}{8.11(i)--(ii) and Definition 8.13}{173}{first}
+\Source{kernel}{Markov kernel}{\(K(B \mid x),\ K(\mathrm{d}y \mid x)\)}{Klenke 2014}{8.25, (i) and the probability case of (ii)}{180}{second}
+\Source{product}{product \(\sigma\)-algebra}{\(\mathcal{E} \otimes \mathcal{A},\ \mathcal{F}^{\otimes M}\)}{Klenke 2014}{14.4}{274}{first}
+\end{sources}
+\MainStatements\Define{first}{x:=1}\Define{second}{y:=2}
+\end{document}"""
+        with tempfile.TemporaryDirectory() as folder:
+            path, aux = self.compile_fixture(folder, source)
+            with pdfplumber.open(path) as pdf:
+                page = pdf.pages[0]
+                words = page.extract_words()
+                left = next(w["x0"] for w in words if w["text"] == "Definition")
+                right = next(w["x0"] for w in words if w["text"] == "Page")
+                column = [w for w in words if left - 1 < w["x0"] < right - 2]
+                text = "".join(w["text"] for w in column)
+                self.assertIn("8.11(i)–(ii)andDefinition8.13", text)
+                self.assertIn("8.25,(i)andtheprobabilitycaseof(ii)", text)
+                self.assertTrue({"173", "180", "274"} <= {w["text"] for w in words})
+                targets = dict(re.findall(
+                    r"\\newlabel\{tn:(\w+)\}\{\{[^{}]*\}\{\d+\}\{[^{}]*\}\{([^{}]+)\}", aux))
+                links = [a["data"]["A"]["D"] for a in page.annots]
+                self.assertEqual([d.decode() if isinstance(d, bytes) else d for d in links],
+                                 [targets[k] for k in ("first", "second", "first")])
 
     def test_rows(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -577,4 +715,12 @@ class Layout(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    if sys.argv[1:2] == ["--proof-targets"]:
+        if len(sys.argv) != 3:
+            raise SystemExit("usage: check_layout.py --proof-targets NOTE.pdf (with adjacent NOTE.aux)")
+        path = Path(sys.argv[2])
+        with pdfplumber.open(path) as pdf:
+            count = proof_targets(pdf, path.with_suffix(".aux").read_text(encoding="utf-8"))
+        print(f"Checked {count} visible proof targets. PDF layout only.")
+    else:
+        unittest.main()

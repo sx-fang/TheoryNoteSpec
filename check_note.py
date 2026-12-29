@@ -537,6 +537,64 @@ def math_symbols(expr, strict, *, rhs_only=False):
     return free
 
 
+# Explicit conventions have no free variable head. Keep their operands in
+# math_symbols and recognize a convention only on the left of an assignment.
+INDEXED_SET = re.compile(r"(\\math(?:bb|cal)\{[A-Z]\})\s*_\s*(?:\{([0-9])\}|([0-9]))")
+CONVENTIONS = {
+    r"\top": r"\^\s*(?:\{\\top\}|\\top\b)",
+    r"\|\cdot\|": r"\\\|",
+    "0^0": r"(?<!\d)0\s*\^\s*(?:\{0\}|0(?!\d))",
+    r"\sum": r"\\sum\s*_\s*\{\s*[a-z]\s*\\in\s*\\varnothing\s*\}",
+    r"\prod": r"\\prod\s*_\s*\{\s*[a-z]\s*\\in\s*\\varnothing\s*\}",
+}
+
+
+def notation_uses(expr):
+    uses = {m[1] + "_" + (m[2] or m[3]) for m in INDEXED_SET.finditer(expr)}
+    return uses | {name for name, pattern in CONVENTIONS.items() if re.search(pattern, expr)}
+
+
+def compound_heads(expr, free, where):
+    """Read simple, indexed and operator heads, without guessing from RHS tokens."""
+    expr = strip_layout(expr)
+    bound = binding_ranges(expr, True)
+    heads = {}
+    for _, start, end, tokens in logical_groups(expr):
+        for i, t in enumerate(tokens):
+            if t[0] != "=" or expr[t.start()-1:t.start()] != ":":
+                continue
+            left = max((p.end() for p in tokens[:i] if p[0] in {",", r"\colon"}), default=start)
+            right = next((p.start() for p in tokens[i+1:] if p[0] == ","), end)
+            lhs = expr[left:t.start()-1].strip()
+            rhs = expr[t.end():right].strip()
+            require(rhs, f"{where}: missing definition body")
+            if m := INDEXED_SET.fullmatch(lhs):
+                name = m[1] + "_" + (m[2] or m[3])
+                args = []
+            elif m := re.fullmatch(r"([a-z])\s*" + CONVENTIONS[r"\top"] + r"\s*([a-z])", lhs):
+                name, args = r"\top", m.groups()
+            elif m := re.fullmatch(r"\\\|\s*([a-z])\s*\\\|", lhs):
+                name, args = r"\|\cdot\|", m.groups()
+            elif re.fullmatch(CONVENTIONS["0^0"], lhs):
+                name, args = "0^0", []
+            elif m := re.fullmatch(r"(\\sum|\\prod)\s*_\s*\{\s*([a-z])\s*\\in\s*\\varnothing\s*\}"
+                                   r"\s*([a-z])\s*\(\s*\2\s*\)", lhs):
+                name, args = m[1], [m[3]]
+                require(m[2] != m[3], f"{where}: shadowed operand")
+            else:
+                require(re.fullmatch(ATOM, lhs) and lhs in free, f"{where}: unsupported head {lhs}")
+                name, args = lhs, []
+            require(all(any(a <= left < b for a, b in bound.get(arg, ())) for arg in args),
+                    f"{where}: unbound notation operand")
+            require(name not in heads, f"{where}: repeated head {name}")
+            heads[name] = (t.start(), notation_uses(rhs) | (set(re.findall(ATOM, rhs)) & free))
+    require(len(heads) == expr.count(":="), f"{where}: check compound definitions")
+    for name, (pos, uses) in heads.items():
+        require(all(heads[s][0] < pos for s in uses & heads.keys()),
+                f"{where}: recursive or forward reference in definition of {name}")
+    return set(heads)
+
+
 def derivative_predicate(match, term, where):
     """Keep mathematical arguments visible to the dependency checker."""
     expr, phrase = match.string, match[3]
@@ -588,6 +646,7 @@ class Audit:
         self.readers = {}
         self.conditions, self.order, self.scope = {}, {}, {}
         self.clauses, self.proofs, self.equations = {}, {}, {}
+        self.step_labels = []
         self.shared = {}
         self.printed_count = self.star_count = 0
         self.deps, self.uses = {}, {}
@@ -723,6 +782,7 @@ class Audit:
         free = (math_symbols(expr, not self.proof or role == "Since") - local) | external
         if self.manifest is None:
             return
+        free |= notation_uses(expr) & self.symbols.keys()
         if self.proof:
             # Locally chosen witnesses need a mathematical review. Reusing a
             # declared symbol still requires its own prerequisites in this part.
@@ -737,7 +797,16 @@ class Audit:
         if active is None:
             record = self.manifest["entries"][where]
             new = record["introduces"]
-            require(len(new) == len(set(new)) and set(new) <= free, f"{where}: check introduced symbols")
+            # An indexed use alone still permits the usual base-symbol record.
+            # A purely numeric convention has no base to which it can be charged.
+            if role == "Define" and (not set(new) <= free or
+                                     re.search(CONVENTIONS["0^0"] + r"\s*:=", expr)):
+                heads = compound_heads(expr, free, where)
+                require(heads == set(new), f"{where}: check introduced symbols against definition heads")
+                free |= heads
+            require(len(new) == len(set(new)), f"{where}: check introduced symbols for duplicates")
+            require(set(new) <= free,
+                    f"{where}: check introduced symbols, unrecognized heads {sorted(set(new)-free)}")
             if role == "Let":
                 require(set(new) == subjects, f"{where}: Let must declare exactly the new data")
             if role == "Suppose":
@@ -1013,6 +1082,7 @@ class Audit:
             self.proof = self.result = self.part = None
         elif n == "Step":
             self.steps += 1
+            self.step_labels.append(f"step:{self.proof}:{self.steps}")
         else:
             require(n in PROOF_LINES | INFERENCES, f"unexpected {n} in proof")
             name = self.clause()
@@ -1062,6 +1132,10 @@ class Audit:
             if ":" in clause:
                 require(all(r"\newlabel{"+x+clause+"}" in aux for x in ("stmt:", "proofpart:")),
                         "uncompiled part links: "+clause)
+        steps = re.findall(r"\\newlabel\{(step:[^{}]+)\}\{\{[^{}]*\}\{\d+\}\{[^{}]*\}\{([^{}]+)\}", aux)
+        require(re.findall(r"\\newlabel\{(step:[^{}]+)\}", aux) == self.step_labels
+                == [name for name, _ in steps] and len({dest for _, dest in steps}) == len(steps),
+                "missing, stale or duplicate compiled Step labels or destinations")
 
     def run(self, tex, aux=None):
         spec = (self.folder / "theory_note_spec.md").read_text(encoding="utf-8-sig")
@@ -1110,6 +1184,96 @@ def audit_note(tex, manifest=None, *, folder=HOME, aux=None):
         raise ValueError(f"missing or invalid entry in manifest or note: {exc}") from exc
 
 
+def diagnose_usage(tex, manifest):
+    """Compare literal premise lists with a manifest, without interpreting project macros."""
+    note = Audit(HOME, None)
+    groups, expected = manifest.get("groups"), manifest.get("clauses")
+    require(isinstance(groups, list) and isinstance(expected, list) and expected,
+            "expected groups and nonempty clauses")
+    for group in groups:
+        require(isinstance(group, dict), "invalid group")
+        name, members = group.get("key"), group.get("members")
+        require(isinstance(name, str) and key(name) not in note.order and
+                isinstance(members, list) and members and
+                (members == [name] if len(members) == 1 else name not in members),
+                f"invalid or repeated group {name}")
+        for m in members:
+            require(isinstance(m, str) and key(m) not in note.order, f"invalid or repeated member {m}")
+            note.order[m] = len(note.order)
+            note.entries[m] = "Let"  # A membership only. No declaration role inferred.
+        note.order[name] = note.order[members[0]]
+        note.groups[name] = group
+
+    source = clean(tex)
+    require(source.count(r"\begin{document}") == source.count(r"\end{document}") == 1,
+            "expected one document")
+    body = source.partition(r"\begin{document}")[2].partition(r"\end{document}")[0]
+    kinds = "|".join(sorted(RESULTS | {"example"}))
+    result = re.compile(r"\\begin\{(" + kinds + r")\}(.*?)\\end\{\1\}", re.S)
+    marker = re.compile(r"\\(SharedPremises|Premises|ResultPart|statementpart)\b\s*"
+                        r"|\\Then\b|\\textbf\{Then\}")
+    blocks = list(result.finditer(body))
+    lists = re.compile(r"\\(?:SharedPremises|Premises)\b")
+    require(sum(len(lists.findall(b[2])) for b in blocks) == len(lists.findall(body)),
+            "premise list outside a supported result")
+    for block in blocks:
+        text = block[2].lstrip()
+        # Standard result arguments, or a labelled theorem with an optional title.
+        if text.startswith("["):
+            _, pos = argument(text, 0, "[")
+            label = re.match(r"\s*\\label\s*", text[pos:])
+            require(label, "expected a labelled result")
+            pos += label.end()
+        else:
+            _, pos = argument(text, 0)
+        note.result, pos = argument(text, pos)
+        require(re.fullmatch(r"[\w:-]+", note.result) and note.result not in note.scope,
+                "missing or repeated result key")
+        note.scope[note.result] = True
+        note.part = None
+        next_part = ord("a")
+        for match in marker.finditer(text, pos):
+            cmd = match[1]
+            if cmd:
+                value, stop = argument(text, match.end())
+            if cmd == "SharedPremises":
+                note.shared_premises(value)
+                continue
+            if cmd in {"ResultPart", "statementpart"}:
+                require(not note.part or note.clause() in note.clauses, "part without a premise list")
+                if cmd == "statementpart":
+                    require(value == note.result, "part belongs to a different result")
+                    value, _ = argument(text, stop)
+                require(value == chr(next_part) and next_part <= ord("z"), "missing or unordered part")
+                next_part += 1
+                note.part = value
+                continue
+            name = note.clause()
+            require(name not in note.clauses, f"{name}: repeated clause")
+            if cmd == "Premises":
+                note.premises(value)
+            refs, expanded = note.pending or ([], [])
+            note.pending = None
+            note.clauses[name] = dict(name=name, references=refs, premises=expanded)
+        require(note.clause() in note.clauses, f"{note.clause()}: missing premise list or Then")
+        if note.result in note.shared:
+            note.check_shared()
+
+    observed = list(note.clauses.values())
+    require(len(observed) == len(expected), "check clause coverage")
+    for actual, record in zip(observed, expected):
+        require(isinstance(record, dict) and record.get("name") == actual["name"]
+                and isinstance(record.get("references"), list)
+                and all(isinstance(k, str) for k in record["references"])
+                and note.expand_references(record["references"]) == record.get("premises")
+                and record["premises"] == actual["premises"]
+                and record.get("unconditional", False) is (not actual["premises"]),
+                f"{actual['name']}: check clause key, references and expanded premises")
+        if record["references"] != actual["references"]:
+            actual["manifest_references"] = record["references"]
+    return observed
+
+
 def standalone(tex, cls):
     """Embed the class and its MIT notice without adding text to the PDF."""
     license_text = (HOME / "LICENSE").read_text(encoding="utf-8").strip()
@@ -1132,17 +1296,33 @@ if __name__ == "__main__":
     parser.add_argument("--aux", type=Path)
     parser.add_argument("--audit", type=Path, help="check the separate Markdown audit for final review")
     parser.add_argument("--usage", action="store_true", help="list statement uses and expanded data dependencies")
+    parser.add_argument("--diagnose-usage", action="store_true",
+                        help="only compare literal premise lists using manifest groups, without acceptance")
     parser.add_argument("--export", type=Path, help="new, self-contained TeX file with the MIT notice")
     args = parser.parse_args()
     try:
         tex = args.tex.read_text(encoding="utf-8-sig")
         manifest = json.loads(args.manifest.read_text(encoding="utf-8-sig"))
+        require(isinstance(manifest, dict), "expected an independent manifest")
+        if args.diagnose_usage:
+            require(not (args.aux or args.audit or args.export or args.usage),
+                    "run --diagnose-usage separately from standard checks and export")
+            rows = diagnose_usage(tex, manifest)
+            print("DIAGNOSTIC ONLY. Literal references -> premises using manifest groups. "
+                  "No class, declaration, symbol use, dependency, proof, audit or PDF checks.")
+            for row in rows:
+                print(f"{row['name']}: {','.join(row['references'])} -> {','.join(row['premises'])}")
+                if "manifest_references" in row:
+                    print(f"  DIFFERENT manifest references: {','.join(row['manifest_references'])}")
+            print(f"{len(rows)} clauses, {sum(len(r['premises']) for r in rows)} expanded premises.")
+            differences = sum("manifest_references" in r for r in rows)
+            require(not differences, f"{differences} reference lists differ despite identical expansions")
+            raise SystemExit(0)
         aux = args.aux.read_text(encoding="utf-8-sig") if args.aux else None
         cls = (HOME/"template"/"theorynote.cls").read_bytes()
         local_class = args.tex.parent/"theorynote.cls"
         require(local_class.is_file() and local_class.read_bytes() == cls,
                 "standard template check stopped before the body: missing or modified theorynote.cls")
-        require(isinstance(manifest, dict), "expected an independent manifest")
         report = audit_note(tex, manifest, aux=aux)
         review = "No audit report checked."
         if args.audit:

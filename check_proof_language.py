@@ -24,7 +24,7 @@ setminus sigma sqrt subseteq substack sum sup tau textstyle tfrac theta times to
 top varepsilon xrightarrow mathsf hat overline underline widehat widetilde
 langle rangle cup cap models subset supset supseteq neg equiv approx pm log exp
 geq leq vec dot ddot dots cdots oplus circ emptyset prec succ lvert rvert lVert
-rVert xi epsilon chi kappa zeta Delta Sigma Gamma Pi varphi phi sin cos""".split())
+rVert xi epsilon chi kappa zeta Delta Sigma Gamma Pi varphi phi sin cos LogicIndent""".split())
 LAYOUT = set("par nopagebreak phantomsection hfill small newpage medskip smallskip bigskip qedhere quad qquad S".split())
 
 

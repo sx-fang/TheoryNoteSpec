@@ -1,6 +1,6 @@
 %% TheoryNoteSpec. The public commands are illustrated in theory_note_template.tex.
 \NeedsTeXFormat{LaTeX2e}[2022-11-01]
-\ProvidesClass{theorynote}[2026/12/28 v1.0-preview Theory notes]
+\ProvidesClass{theorynote}[2026/12/29 v1.0-preview Theory notes]
 \LoadClass[10pt,a4paper]{article}
 % Omit build times, file-derived identifiers and engine banner from shared examples.
 \ifdefined\pdfinfoomitdate\pdfinfoomitdate=1\relax\fi
@@ -51,7 +51,13 @@
   \textbf{Term}&\textbf{Notation}&\textbf{Source}&\textbf{Definition}&\textbf{Page}&\textbf{First use}\\
   \hline\endhead\hline\endfoot
 }{\end{longtable}}
-\newcommand{\Source}[7]{\phantomsection\label{src:#1}#2&#3&#4&#5&#6&\EntryRef{#7}\\}
+% Retain natural widths for short locators. Wrap long ones at word spaces.
+\newcommand{\TNlocator}[1]{%
+  \sbox\@tempboxa{#1}%
+  \ifdim\wd\@tempboxa>.232\linewidth
+    \parbox[t]{.232\linewidth}{\raggedright #1}%
+  \else\usebox\@tempboxa\fi}
+\newcommand{\Source}[7]{\phantomsection\label{src:#1}#2&#3&#4&\TNlocator{#5}&#6&\EntryRef{#7}\\}
 \newcommand{\Term}[2]{\hyperref[src:#1]{\color{black}\text{#2}}}
 \newcommand{\CClass}[4]{\hyperref[src:#1]{\color{black}\mathrm{C}^{#2}}(#3, #4)}
 \newcommand{\Book}[2]{\par\smallskip{\small\raggedright\phantomsection\label{book:#1}%
@@ -374,15 +380,16 @@
 \newif\ifTNproof
 \newenvironment{noteproof}[1]{%
   \TNprooftrue\par\Needspace{4\baselineskip}\def\TNkey{#1}\setcounter{notestep}{0}%
-  \phantomsection\label{pr:#1}%
-  \addcontentsline{toc}{subsection}{\csname TNnumber@#1\endcsname\space (\csname TNtitle@#1\endcsname)}%
-  \begin{proof}[{\ResultRef{#1}}]%
+  \begin{proof}[{\phantomsection\label{pr:#1}%
+    \addcontentsline{toc}{subsection}{\csname TNnumber@#1\endcsname\space (\csname TNtitle@#1\endcsname)}%
+    \ResultRef{#1}}]%
 }{\end{proof}}
 \newcommand{\ProofPart}[1]{\par\smallskip\leavevmode\phantomsection\label{proofpart:\TNkey:#1}%
   \hyperref[stmt:\TNkey:#1]{\textbf{(#1)}}\nobreak\enspace\ignorespaces}
-\newcommand{\Step}{\ifhmode\else\smallskip\fi\phantomsection\stepcounter{notestep}%
-  \label{step:\TNkey:\arabic{notestep}}\textbf{Step \arabic{notestep}}\quad\ignorespaces}
-\newcommand{\StepRef}[1]{\hyperref[step:\TNkey:#1]{Step #1}}
+\newcommand{\Step}{\ifhmode\else\smallskip\noindent\fi\stepcounter{notestep}%
+  \mbox{\phantomsection\label{step:\TNkey:\arabic{notestep}}%
+    \textbf{Step \arabic{notestep}}}\nobreak\quad\ignorespaces}
+\newcommand{\StepRef}[1]{\hyperref[step:\TNkey:#1]{\mbox{Step #1}}}
 \newcommand{\Basis}[3]{{\color{noterule}\textit{#1} [#2, #3]}}
 % Keep each reason with its one conclusion. Allow wrapped references
 % without splitting the lead across pages or stretching their spaces.
