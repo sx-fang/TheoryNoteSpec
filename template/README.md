@@ -6,7 +6,7 @@ Keep class, source and manifest together. Replace title and content. Retain `\do
 
 ## Numbering and navigation
 
-Named assumption groups contain all declarations and hypotheses in both statement parts. A numbers share a sequence with D definitions. A short singleton sits beside its title. Longer content starts below it. Multiple members take letters. Intervening definitions take D numbers without interrupting lettering. Theorems, corollaries, lemmas, propositions and counterexamples share a second sequence. Both run across sections and parts from 1. Reference keys. The class prints numbers and group names.
+Named assumption groups contain all declarations and hypotheses in both statement parts. A numbers share a sequence with D definitions. Each assumption or result heading occupies one line of its own. Shorten names that do not fit. Even a single member starts below the heading and keeps the group number without a letter. Multiple members take letters. Intervening definitions take D numbers without interrupting lettering. Theorems, corollaries, lemmas, propositions and counterexamples share a second sequence. Both run across sections and parts from 1. Reference keys. The class prints numbers and group names.
 
 Keep titles with the first content line. Front matter can span pages with repeated table headings. Check contents and bookmarks in reading order. Contents show each part's page range, main result numbers and both proof divisions when present.
 

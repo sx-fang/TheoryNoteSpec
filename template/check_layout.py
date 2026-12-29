@@ -391,7 +391,8 @@ class Layout(unittest.TestCase):
 
         self.assertEqual(sum(text.count(".") for text, _ in rows), 6)
         lines = dict(rows)
-        self.assertIn("A1Assumption(Pairs)For(i,j)∈J,letx∈X.", lines)
+        self.assertIn("A1Assumption(Pairs)", lines)
+        self.assertIn("For(i,j)∈J,letx∈X.", lines)
         self.assertIn("A3Assumption(Families)", lines)
         self.assertIn("A2(b)SupposeZ=Y.", lines)
         self.assertIn("Fork∈K,letu∈U.A1,A2(a)", lines)
@@ -464,6 +465,51 @@ class Layout(unittest.TestCase):
                     if not found or target != found[-1]:
                         found.append(target)
                 self.assertEqual(found, expected)
+
+    def test_box_headings_have_their_own_line(self):
+        source = r"""\documentclass{theorynote}
+\geometry{paperheight=120mm}
+\def\StatementsOnly{1}
+\begin{document}\pagestyle{empty}\MainStatements
+\begin{assumption}{Data}{x}\Let{x}{x \in X}\end{assumption}
+\begin{assumption}{Window control}{runs}
+\Suppose{runs}{\FormulaRows{a>0\\\lor [b>0\\\LogicIndent\land c>0]}}
+\end{assumption}
+\begin{assumption}{Bounds}{limits}
+\Let{a}{a\in X}\Suppose{b}{a=x}
+\end{assumption}
+""" + "\n".join(
+            rf"\begin{{{env}}}{{Bound}}{{r{i}}}\Then{{x={i+1}}}\end{{{env}}}"
+            for i, env in enumerate(["theorem", "lemma", "corollary", "proposition", "counterexample"])
+        ) + r"\end{document}"
+        with tempfile.TemporaryDirectory() as folder:
+            file, _ = self.compile_fixture(folder, source)
+            with pdfplumber.open(file) as pdf:
+                pages = [dict(self.baselines(page.chars)) for page in pdf.pages]
+                self.assertGreater(len(pages), 1)
+                expected = [("A1Assumption(Data)", "Letx∈X."),
+                            ("A2Assumption(Windowcontrol)", "Supposea>0"),
+                            ("A3Assumption(Bounds)", "A3(a)Leta∈X.")]
+                kinds = ("Theorem", "Lemma", "Corollary", "Proposition", "Counterexample")
+                for i, kind in enumerate(kinds, 1):
+                    expected.append((f"{kind}{i}(Bound)", f"Thenx={i}."))
+                for heading, body in expected:
+                    with self.subTest(heading=heading):
+                        owners = [page for page in pages if heading in page]
+                        self.assertEqual(len(owners), 1)
+                        page = owners[0]
+                        self.assertIn(body, page)
+                        self.assertLess(page[heading][0]["top"], page[body][0]["top"])
+
+    def test_oversize_box_titles(self):
+        start = r"\documentclass{theorynote}\begin{document}\MainStatements"
+        for kind in ("assumption", "theorem"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as folder:
+                title = "Wide " * 22
+                source = start + rf"\begin{{{kind}}}{{{title}}}{{a}}"
+                source += r"\Let{a}{x\in X}" if kind == "assumption" else r"\Then{x=x}"
+                self.compile_fixture(folder, source + rf"\end{{{kind}}}\end{{document}}",
+                                     reject=b"Box title too wide")
 
     def test_invalid_assumption_groups(self):
         start = r"\documentclass{theorynote}\begin{document}\MainStatements"

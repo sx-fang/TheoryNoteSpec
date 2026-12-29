@@ -118,7 +118,7 @@
 % The frame extends into the margins. Text and labels keep their common origins.
 \tcbset{noteframe/.style={enhanced,breakable,sharp corners,colback=white,
   frame hidden,borderline={.5pt}{0pt}{noterule},boxrule=.5pt,boxsep=0pt,
-  left=2.3mm,right=2.3mm,top=3.8pt,bottom=3.8pt,before skip=4.2pt,after skip=4.2pt,
+  left=2.3mm,right=2.3mm,top=3.5pt,bottom=3.5pt,before skip=3.6pt,after skip=3.6pt,
   pad before break*=4.5mm,pad after break=1.4mm,lines before break=4,oversize}}
 \newcounter{logicentry}
 \newcounter{parententry}
@@ -135,10 +135,13 @@
   \edef\@currentlabelname{#2}\label{tn:#1}}
 \newcommand{\TNnumber}[3]{%
   \def\TNprefix{#1}\refstepcounter{logicentry}\TNlabel{#2}{#3}}
-% Keep the original gap for numbered rows even after a heading or a box.
+% Use normal leading directly below a title. Keep the extra gap between entries.
 % Create their destinations in the first line, after any page break.
+\newif\ifTNfirstmember
 \newcommand{\TNentry}[2][]{\par
-  \ifstrempty{#1}{\addvspace{.38\baselineskip}}{\vskip.38\baselineskip\relax}%
+  \ifTNfirstmember\TNfirstmemberfalse\else
+    \ifstrempty{#1}{\addvspace{.38\baselineskip}}{\vskip.38\baselineskip\relax}%
+  \fi
   \noindent#1%
   \hangindent=\TNwidth\hangafter=1\relax\makebox[\TNwidth][l]{\textbf{#2}}}
 \newlength{\TNwidth}
@@ -218,22 +221,21 @@
   }
 \ExplSyntaxOff
 \newif\ifTNsingle
-\newsavebox{\TNmemberbox}
-\newcommand{\TNheading}{\textbf{Assumption (\TNname)}}
-% A short singleton fits beside its title. Measure the body once and
-% unbox it on a fresh line if it needs the full width or several rows.
-\newcommand{\TNline}[2]{%
-  \ifTNsingle
-    \sbox{\TNmemberbox}{#2}%
-    \settowidth{\TNmeasure}{\TNheading\quad}%
-    \ifdim\dp\TNmemberbox>\baselineskip \TNmeasure=\linewidth\fi
-    \ifdim\dimexpr\TNwidth+\TNmeasure+\wd\TNmemberbox\relax>\linewidth
-      \par\nobreak\TNentry{}%
-    \else\quad\fi
+\newsavebox{\TNtitlebox}
+% Keep the number and name on one line, followed by the first member.
+% Typeset a linked title once, at its normal size.
+\newcommand{\TNtitleline}[2]{%
+  \sbox{\TNtitlebox}{#2}%
+  \ifdim\dimexpr#1+\wd\TNtitlebox\relax>\linewidth
+    \ClassError{theorynote}{Box title too wide}{Shorten the title to fit one line.}%
   \fi
+  \usebox{\TNtitlebox}\par\nobreak}
+\newcommand{\TNheading}{\TNentry{\thelogicentry}%
+  \TNtitleline{\TNwidth}{\textbf{Assumption (\TNname)}}\TNfirstmembertrue}
+\newcommand{\TNline}[2]{%
   \settowidth{\TNmeasure}{\textbf{#1}\space}%
   \advance\hangindent by \TNmeasure\hangafter=1\relax
-  \ifTNsingle\unhbox\TNmemberbox\else#2\fi\par}
+  #2\par}
 \newcommand{\TNword}[2]{\TNline{#1}{\textbf{#1}\nobreakspace\(\TNmath{#2}\)}}
 \newenvironment{assumption}[2]{%
   \ifx\TNgroup\@empty\else
@@ -261,8 +263,8 @@
     \ifnum\value{condition}>0
       \ClassError{theorynote}{Group key used in a multipart group}{Give each member its own key.}%
     \fi
-    \TNsingletrue\TNentry{\thelogicentry}\TNheading}{%
-    \ifnum\value{condition}=0 \TNentry{\thelogicentry}\TNheading\par\nobreak\fi
+    \TNsingletrue\TNheading\TNentry{}}{%
+    \ifnum\value{condition}=0 \TNheading\fi
     \TNentry[\refstepcounter{condition}\TNlabel{#1}{\TNname}\TNwiden{\thecondition}]{\thecondition}}}
 \newcommand{\Let}[2]{\TNpremiselabel{#1}\TNword{Let}{#2}}
 \newcommand{\Suppose}[2]{\TNpremiselabel{#1}\TNword{Suppose}{#2}}
@@ -355,7 +357,7 @@
   \protected@edef\@currentlabel{#1 \arabic{result}}\def\@currentlabelname{#2}\label{res:#3}%
   \global\@namedef{TNtitle@#3}{#2}%
   \expandafter\xdef\csname TNnumber@#3\endcsname{#1 \arabic{result}}%
-  \textbf{#1 \arabic{result}}\enspace(\TNforward{pr:#3}{#2})\par\nobreak}
+  \noindent\TNtitleline{0pt}{\textbf{#1 \arabic{result}}\enspace(\TNforward{pr:#3}{#2})}}
 \newcommand{\TNendresult}{%
   \TNrequire{2}{Incomplete result or part}%
   \ifTNshared\ifnum\TNparts<2 \ClassError{theorynote}{Shared premises need two or more parts}{Use ordinary premises for a single claim.}\fi\fi

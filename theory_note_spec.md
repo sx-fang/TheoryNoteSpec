@@ -75,7 +75,7 @@ A common type also permits `Let` $(x_i)_{i\in I}\in X^I$ or `Let` $x\colon I\to 
 
 **Groups.** In both parts put each `Let`, `For …, let` and `Suppose` in exactly one named group before use. Data and hypotheses are premises. Prefer local quantifiers for parameters confined to one result or definition. Preserve scope, order and dependencies. Group related data and conditions by object, scope and use. Avoid isolating simple parameters. Membership declares new objects or constrains existing ones. Keep extra conditions such as nonemptiness outside types. Never hide conditions in types or combine unrelated premises for brevity.
 
-Give each group a short descriptive title, one box and one A number. A singleton uses that number alone. Multiple members take one level of letters. Only necessary definitions may intervene, each with its own D number and no change to lettering. Never nest assumption and result boxes.
+Give each group one box, one A number and a short descriptive title. Each assumption or result heading occupies its own line. Only multiple members take letters, one level deep. Only needed definitions may intervene, each with its own D number, preserving lettering. Never nest boxes.
 
 ### Premises of each clause
 
