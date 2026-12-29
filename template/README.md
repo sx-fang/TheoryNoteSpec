@@ -110,6 +110,14 @@ The first line cites A2(b). The second uses the established positivity to evalua
 | Proof inferences | Use `\ProofSince{fact}{claim}` or `\ProofBy{references}{claim}` in a proof. See [Reasons in proofs](#reasons-in-proofs) for displays and direct inferences. |
 | Justifications | Separate references with commas. Use `\EntryRef{entry}`, `\ResultRef{result}`, `\PartRef{result}{letter}`, `\StepRef{earlier-step-in-this-clause}` or `\Basis{short name}{source}{locator}`. Cite the specific clause of a multipart result. Use `\EqRef{equation-in-this-clause}` alone as a conclusion. |
 
+## Delimiters
+
+Match both sides to the enclosed height. Check parentheses, brackets, braces, absolute values, norms, inner products, floors and ceilings in the PDF. Keep small arguments compact and nested groups distinct. Compare `f(x)`, `\bigl(1 + n(1 - q)\bigr)` and `\left(\frac{a}{b}\right)`. Across rows use matching fixed sizes such as `\Bigl[` and `\Bigr]`. Keep `\left` and `\right` in one cell.
+
+`check_note.py` rejects unequal sizes on identifiable pairs. Run `python -B check_delimiters.py note.tex` for line numbers, also on custom notes. This scan flags possible height and nesting problems. Inspect the whole PDF even when the scan is silent. A bar can denote a condition, restriction or evaluation.
+
+In `\int_{\mathbb{R}^m} v\bigl(X(x, y)\bigr)\,\gamma_m(\mathrm{d}y)` the integration variable `y` is local. The domain, measure and fixed parameters still need independent scope. For a joint measure write `\nu(\mathrm{d}v,\mathrm{d}l)`. Group sums and differences in the integrand.
+
 ## Multiline formulas
 
 Use one command per entry. Enclose multiline formulas in `\FormulaRows` and break at mathematical boundaries. For real-valued $f,g$ on $X$,

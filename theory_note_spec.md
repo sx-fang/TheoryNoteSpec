@@ -1,8 +1,8 @@
 # Specification for mathematical notes in English
 
-A reader who stops at the end of **Main statements** must be able to apply every main result. They must know the data, quantifiers, assumptions, conclusions and permitted dependencies of each choice.
+**Main statements** must give readers all they need to apply each main result, including data, quantifiers, assumptions, conclusions and permitted dependencies of each choice.
 
-Use these rules to extract results from a paper or develop a note from a problem and its assumptions. Write in English using the [class](template/theorynote.cls) and [example](template/theory_note_template.tex). Start with the [quick start](README.md#quick-start).
+Extract results from papers or develop them from stated assumptions. Write in English using the [class](template/theorynote.cls) and [example](template/theory_note_template.tex). See [quick start](README.md#quick-start).
 
 ## 1. Document structure
 
@@ -18,20 +18,20 @@ Start with the title, hierarchical contents, [fixed reading guide](#fixed-readin
 
 Declare or define each custom symbol once, before use. Preserve its meaning through the proofs. Distinguish fixed data, quantified variables, operator-bound variables and labels. Give each symbol a unique interpretation at every use. Check base symbols, subscripts, superscripts, accents, powers, inverses, inverse images, transposes, argument positions, function spaces and the structures operators require. For example, $U^\circ$ needs an ambient topology and $\nabla f(x) := Df(x)^\top$ needs a definition of $D$.
 
-Put shared data just before first use. Move definitions past unrelated material as close as possible to first mathematical use, even in assumptions or definitions. Preserve scope, dependencies and necessary grouping. You may introduce standard notation together. Specify data, domain restrictions and boundary conventions.
+Put shared data just before first use and definitions as close as possible to first mathematical use, even in assumptions or definitions. Preserve scope, dependencies and necessary grouping. Standard notation may be grouped. Specify data, domain restrictions and boundary conventions.
 
 Use $:=$ for definitions and $=$ for assertions. Specify each map's domain, codomain and parameter dependence. Give all branches of a recursive or piecewise definition together. Check coverage, agreement on overlaps, initial values, empty index sets and zeroth powers. Obtain special cases by substitution. Extend only to uncovered cases and prove compatibility.
 
 **Well-definedness.** Notation supplies no hypotheses. At every direct or indirect use substitute actual arguments across clauses and parameter domains. Check domains, endpoints, existence, uniqueness, invertibility, measurability, integrability, differentiability and convergence as applicable. Exclude undefined extended-real operations. Defining limits must exist uniquely. For each derivative give variables (joint or separate), order, fixed parameters, domain and boundary convention. Prove required properties before use from active premises and earlier results. Put nontrivial arguments in proofs. Never assume the property under study or use a conclusion to justify its own meaning.
 
-**Notation.** Use `\colon` and `\to` for maps, braces for set builders and standard commands for named operators. Brace multi-character indices, accent arguments and each argument of multi-argument commands. Use slashes for simple inline fractions. Parenthesize compound numerators and denominators and respect conventional grouping. In the source put spaces after argument commas and around binary operations and relations.
+**Notation.** Use `\colon` and `\to` for maps, braces for set builders and standard commands for named operators. Brace multi-character indices, accent arguments and each argument of multi-argument commands. Use slashes for simple inline fractions. Parenthesize compound numerators and denominators. Preserve conventional grouping. Fit delimiters to the enclosed height without excess. Size both sides equally and keep nesting clear. In source, space after argument commas and around binary operations and relations.
 
 ### Probability
 
 Identify the measure in every probabilistic assertion and proof. At first use specify the class of $X$, sample space, integration variable, sample value and measure, e.g. for fixed $\theta$ on $(\Omega,\mathcal F,\mathbb P_\theta)$,
 
 $$
-\mathbb E[X] := \int_\Omega X(\omega)\,\mathbb P_\theta(\mathrm d\omega).
+\mathbb{E}[X] := \int_\Omega X(\omega)\,\mathbb{P}_\theta(\mathrm{d}\omega).
 $$
 
 Write $\mathbb E[\cdot]$ and $\mathbb E[Y\mid\mathcal G]$ without subscripts. Compare unconditional expectations under different measures by explicit integrals. Check nonnegative extended values, integrable signed variables and vectors separately. Specify conditioning information, integrability and any required version. Conclusions must be invariant under changes of an unspecified version. Integrability at finitely many indices does not establish it for the full sequence. When $m := \mathbb E[X]$ requires $\mathbb E[|X|] < \infty$, prove integrability, for example from a finite second moment on a probability space. Measurability alone does not suffice.

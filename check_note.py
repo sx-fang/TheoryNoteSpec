@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from audit_report import check_audit
+from check_delimiters import check_sizes, unsized
 from check_proof_language import INDICES, MATH, approved_terms, result_catalogue, table
 from check_reading_guide import check_guide, template
 from note_manifest import load_json, validate_manifest
@@ -208,10 +209,15 @@ def formula_body(expr, where, *, aligned=False, part=False):
     final = expr.removesuffix(r"\end{cases}").rstrip()
     require(not re.search(r"(?<!\\right)(?<!\\left)\.$", final),
             f"{where}: remove the final period supplied by the class")
-    stack, start, rows = [], 0, []
-    for token in re.finditer(r"\\(begin|end)\{([A-Za-z*]+)\}|\\ClauseBreak\b|\\\\|&|\\.", expr):
+    stack, start, rows, substack_end = [], 0, [], 0
+    for token in re.finditer(r"\\(begin|end)\{([A-Za-z*]+)\}|\\substack\b\s*|\\ClauseBreak\b|\\\\|&|\\.", expr):
         kind, env = token.groups()
-        if kind == "begin":
+        if token[0].startswith(r"\substack"):
+            _, stop = argument(expr, token.end())
+            substack_end = max(substack_end, stop)
+        elif token[0] == r"\\" and token.start() < substack_end:
+            continue
+        elif kind == "begin":
             require(env in {"cases", "pmatrix", "bmatrix"},
                     f"{where}: use FormulaRows or ProofAligned instead of {env}")
             stack.append(env)
@@ -230,6 +236,9 @@ def formula_body(expr, where, *, aligned=False, part=False):
     rows.append((start, len(expr)))
     require(not wrapper or start, f"{where}: FormulaRows needs at least two rows")
     require(not expr.endswith("&"), f"{where}: empty final alignment cell")
+    check_sizes(expr, where)
+    expr = unsized(expr)
+    # Size commands carry no scope. Preserve row coordinates for layout.
     check_logic_rows(expr, rows, where)
     return re.sub(r"\\(?:ClauseBreak|LogicIndent)\b", " ", expr)
 
@@ -526,6 +535,7 @@ def strip_layout(expr):
 
 def normalize_math(expr):
     """Normalize only single-token math arguments. Never join TeX control words."""
+    expr = re.sub(r"\\mathrm\s+d(?![a-zA-Z])", r"\\mathrm{d}", expr)
     expr = re.sub(r"(\\math(?:bb|cal|frak|sf|scr))\s*\{\s*(?:\{\s*([a-zA-Z])\s*\}|([a-zA-Z]))\s*\}",
                   lambda m: m[1]+"{"+(m[2] or m[3])+"}", expr)
     # Remove redundant grouping only inside a script. In particular,
@@ -548,17 +558,65 @@ def numeric_name(symbol):
     return None
 
 
+# Recognize the explicit measure notation in the probability rule. Keep
+# integral limits, measure parameters and following operands outside the scope.
+MEASURE = (r"(?:\\mathrm\{[A-Za-z]\}|" + ATOM + r")"
+           r"(?:\s*_\s*(?:\{[^{}]+\}|" + ATOM + r"|\d))?"
+           r"(?:\s*\^\s*\{\s*\\otimes\s*(?:" + ATOM + r"|\d+)\s*\})?")
+DIFFERENTIAL = r"\\mathrm\{d\}\s*(\\[A-Za-z]+|[A-Za-z])"
+INTEGRAL_TOKEN = re.compile(
+    r"(?P<measure>" + MEASURE + r")\s*\(\s*(?P<variables>" + DIFFERENTIAL +
+    r"(?:\s*,\s*" + DIFFERENTIAL + r")*)\s*\)|\\[A-Za-z]+|\\.|[][(){}=<>;,+\-&]")
+LIMIT = re.compile(r"\s*[_^]\s*(" + ATOM + r"|\d|\{)")
+
+
+def integral_ranges(expr):
+    """Bind explicit differentials only to their own integral."""
+    if r"\int" not in expr or r"\mathrm{d}" not in expr:
+        return
+    pending = [[]]
+    after = 0
+    for token in INTEGRAL_TOKEN.finditer(expr):
+        if token.start() < after:
+            continue
+        mark = token[0]
+        if mark == r"\int":
+            after = token.end()
+            while limit := LIMIT.match(expr, after):
+                after = limit.end()
+                if limit[1] == "{":
+                    _, after = argument(expr, after - 1)
+            pending[-1].append(after)
+        elif token["measure"] and pending[-1]:
+            start = pending[-1].pop()
+            variables = re.findall(DIFFERENTIAL, token["variables"])
+            if all(len(v) == 1 or v[1:] in GREEK for v in variables) and expr[start:token.start()].strip():
+                require(len(set(variables)) == len(variables), "duplicate integration variable")
+                for var in variables:
+                    yield var, (start, token.start()), token.span("variables")
+        elif mark in OPEN or mark in {"{", r"\lVert", r"\lvert", r"\langle", r"\lfloor", r"\lceil"}:
+            pending.append([])
+        elif mark in OPEN.values() or mark in {"}", r"\rVert", r"\rvert", r"\rangle", r"\rfloor", r"\rceil"}:
+            if len(pending) > 1:
+                pending.pop()
+        elif mark in CONDITIONS | QUANTIFIERS or mark in {",", ";", "+", "-", "&", r"\\", r"\colon"}:
+            pending[-1].clear()
+
+
 def symbol_sites(expr, strict, fixed=None):
     """Locate free occurrences on one common coordinate system with binders."""
     require(expr.strip(), "empty formula")
     def mask(m):
         return " " * len(m[0])
 
+    integrals = list(integral_ranges(expr))
     expr = re.sub(r"\\mathrm\{([a-zA-Z]+)\}",
                   lambda m: mask(m) if m[1] in INDICES or len(m[1]) == 1 else m[0], expr)
     expr = re.sub(r"\\operatorname\{(?:rank|span|pen|tr|diag|supp)\}", mask, expr)
     expr = re.sub(r"\\(?:begin|end)\{(?:cases|pmatrix|bmatrix)\}", mask, expr)
     bound = binding_ranges(expr, strict)
+    for name, body, differential in integrals:
+        bound.setdefault(name, []).extend([body, differential])
     sites = {}
     for m in re.finditer(r"\\[^A-Za-z]|\\math(?:bb|cal|scr|sf|frak)\{[A-Za-z]\}|"
                          r"\\[A-Za-z]+|[A-Za-z]+|[^\x00-\x7F]", expr):
@@ -1008,7 +1066,7 @@ class Audit:
         return " "
 
     def formula(self, expr, where, role, active=None, *, aligned=False, indices=None, reasoned=False):
-        require(not re.search(r"\(\s*(?:\*|\\ast)\s*\)", strip_layout(expr)),
+        require(not re.search(r"\(\s*(?:\*|\\ast)\s*\)", strip_layout(unsized(expr))),
                 f"{where}: use * in a premise list, never a hand-written (*)")
         local, external = set(), set()
         if indices is not None:
@@ -1388,8 +1446,8 @@ class Audit:
             if since:
                 require(not re.search(r"\\(?:FormulaRows|FormulaParts|ClauseBreak)\b|\\\\", args[0]),
                         f"{name}: keep the Since fact in one formula")
-                require(re.sub(r"\s+", "", strip_layout(args[0])) !=
-                        re.sub(r"\s+", "", strip_layout(args[1])),
+                require(re.sub(r"\s+", "", strip_layout(unsized(args[0]))) !=
+                        re.sub(r"\s+", "", strip_layout(unsized(args[1]))),
                         f"{name}: the conclusion cannot be its own reason")
                 self.formula(args[0], name, "Since")
             elif n.startswith("ProofBy"):
@@ -1645,7 +1703,8 @@ if __name__ == "__main__":
         print(f"PASS {len(report.scope)} results, {len(report.clauses)} clauses, "
               f"{report.printed_count} printed A references, {report.star_count} (*) links, "
               f"{sum(len(v['premises']) for v in report.clauses.values())} expanded premises. "
-              f"{review} Static checks only. Verify mathematical scope and rendered links separately.")
+              f"{review} Static checks only. Verify mathematical scope, delimiter heights, "
+              "nesting and rendered links separately.")
     except (ValueError, OSError) as exc:
         source = args.manifest if str(exc).startswith("manifest ") else args.tex
         parser.error(str(exc) if str(exc).startswith(str(args.manifest)) else f"{source}: {exc}")

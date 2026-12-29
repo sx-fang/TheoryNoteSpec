@@ -180,6 +180,25 @@ class Layout(unittest.TestCase):
                 self.assertAlmostEqual(line[-2]["x1"], line[-1]["x0"], delta=1)
         return rows
 
+    def test_delimiter_sizes(self):
+        # Compare actual extension glyphs and their vertical positions.
+        # The font size field alone is identical for several delimiter sizes.
+        source = r"""\documentclass{theorynote}
+\begin{document}\pagestyle{empty}
+\ProofDisplay{\bigl(x\bigr) \quad \left(\frac{a}{b}\right) \quad \Bigl(\frac{a}{b}\Bigr)}
+\end{document}"""
+        with tempfile.TemporaryDirectory() as folder:
+            path, _ = self.compile_fixture(folder, source)
+            with pdfplumber.open(path) as pdf:
+                marks = [c for c in pdf.pages[0].chars if "MathExtension" in c["fontname"]]
+                self.assertEqual(len(marks), 6)
+                for left, right in zip(marks[::2], marks[1::2]):
+                    self.assertAlmostEqual(left["top"], right["top"], delta=0.1)
+                glyphs = [c["text"] for c in marks]
+                self.assertEqual(glyphs[2:4], glyphs[4:])
+                self.assertNotEqual(glyphs[:2], glyphs[2:4])
+                self.assertLess(marks[2]["top"], marks[0]["top"])
+
     def test_visible_proof_and_step_numbers(self):
         source = r"""\documentclass{theorynote}
 \geometry{paperwidth=106mm,paperheight=110mm}

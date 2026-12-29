@@ -133,7 +133,7 @@ In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
     \forall n \in \mathbb{N}_{0} \colon b_{n + 1} = q\,b_{n} + \varepsilon}
   \ProofByDisplay{\EntryRef{factor}, \StepRef{1}}{
     \forall n \in \mathbb{N}_{0} \colon
-    [n < N \land d(x_{k + n}, p) \le b_{n}]
+    \bigl[n < N \land d(x_{k + n}, p) \le b_{n}\bigr]
     \Longrightarrow d(x_{k + n + 1}, p) \le q\,b_{n} + \varepsilon = b_{n + 1}}
   \ProofLine{Then}{\forall n \in \mathbb{N}_{0} \colon
     n \le N \Longrightarrow d(x_{k + n}, p) \le b_{n}}
@@ -141,13 +141,13 @@ In \([\forall x \in X \colon P(x)] \land Q\), \(Q\) lies outside it.
 
   \ProofPart{b}
   \Step \ProofLine[\EntryRef{factor}, \EntryRef{powers}]{Define}{
-    \forall n \in \mathbb{N}_{0} \colon c_{n} := q^{n}(1 + n(1 - q))}
+    \forall n \in \mathbb{N}_{0} \colon c_{n} := q^{n}\bigl(1 + n(1 - q)\bigr)}
   \ProofLine{Then}{c_{0} = 1,\quad \forall n \in \mathbb{N}_{0} \colon
     c_{n} - c_{n + 1} = (n + 1) q^{n} (1 - q)^{2} \ge 0}
   \ProofByDisplay{\EntryRef{factor}}{
     \forall n \in \mathbb{N}_{0} \colon
     0 \le c_{n} \le 1 \land 0 \le q^{n} \le \frac{1}{1 + n(1 - q)}}
-  \ProofSince{\lim_{n \to \infty} (1 + n(1 - q))^{-1} = 0}{
+  \ProofSince{\lim_{n \to \infty} \bigl(1 + n(1 - q)\bigr)^{-1} = 0}{
     \lim_{n \to \infty} q^{n} = 0}
   \Step \ProofLine{Let}{\eta \in (0, \infty)}
   \ProofBy{\EntryRef{factor}, \EntryRef{vanishing}}{
