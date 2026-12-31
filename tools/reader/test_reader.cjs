@@ -2,6 +2,20 @@
 const { chromium }=require('playwright');
 const { pathToFileURL }=require('node:url');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+function checkOverviewLabels(board){
+  // Small notes can fit at full size. Exercise their overview styles too.
+  const wasCompact=board.classList.contains('compact');
+  board.classList.add('compact');
+  try{
+    for(const card of board.querySelectorAll('.noteCard')){
+      const label=getComputedStyle(card.querySelector('.label'));
+      if(label.backgroundColor!=='rgba(0, 0, 0, 0)'||label.backgroundImage!=='none')
+        throw Error('Selection-like label fill on '+card.dataset.node);
+      if(label.color===getComputedStyle(card).backgroundColor)
+        throw Error('Invisible label on '+card.dataset.node);
+    }
+  }finally{board.classList.toggle('compact',wasCompact)}
+}
 async function visit(browser,file,fault){
   const context=await browser.newContext({offline:true,viewport:{width:1400,height:940}});
   try{
@@ -121,6 +135,7 @@ async function visit(browser,file,fault){
     for(const mode of ['dark','light','dim']){
       await choice('theme',mode);
       assert.equal(await p.locator('html').getAttribute('data-theme'),mode);
+      await p.locator('#board').evaluate(checkOverviewLabels);
       assert.equal(await position(),selected);
     }
     await p.locator('#dismiss').click();
