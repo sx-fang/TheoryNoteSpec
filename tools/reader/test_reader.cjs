@@ -52,9 +52,16 @@ async function visit(browser,file,fault){
     assert.equal(await p.locator('#pageTitle').innerText(),'Page '+data[wanted].rects.at(-1)[0]);
     await p.locator('#closePaper').click();
     await p.locator('#dismiss').click();await p.locator('#fit').click();
+    assert.equal(await p.locator('#moveNodes').getAttribute('aria-pressed'),'false');
+    await p.locator('#moveNodes').click();
     const r=await root.boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;
     await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+76,y+54,{steps:4});await p.mouse.up();
     assert(await p.locator('#inspector').isHidden(),'Dragging a card opened a level');
+    assert(await p.locator('#resetLayout').isEnabled());
+    const moved=await root.boundingBox();
+    assert(Math.hypot(moved.x-r.x,moved.y-r.y)>1);
+    await p.locator('#moveNodes').click();
+    assert.deepEqual(await root.boundingBox(),moved,'Locking nodes discarded a manual position');
     await p.locator('#resetLayout').click({timeout:18000});
     const after=await root.boundingBox();
     assert(Math.abs(after.x-r.x)<.3&&Math.abs(after.y-r.y)<.3);

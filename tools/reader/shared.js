@@ -253,6 +253,16 @@ view.addEventListener('wheel',e=>{
 },{passive:false});
 const fingers=new Map();
 let dragging=false,disallowClick=false,originPoint;
+const moveButton=$('moveNodes');
+const defaultGestures=view.getAttribute('aria-description');
+moveButton.onclick=()=>{
+  cancelGesture();
+  const enabled=view.classList.toggle('moveNodes');
+  moveButton.setAttribute('aria-pressed',String(enabled));
+  moveButton.title=enabled?'Lock node positions and pan from any card':'Enable dragging individual nodes';
+  view.setAttribute('aria-description',enabled?
+    'Click a node to expand its direct inputs. Shift-click to view its source. Drag a node to move it or drag the background to pan.':defaultGestures);
+};
 function gesture(){
   const [a,b]=fingers.values();
   if(!b)return [...a,1];
@@ -264,7 +274,9 @@ view.addEventListener('pointerdown',e=>{
   if(pan){e.preventDefault();view.setPointerCapture(e.pointerId)}
   if(!fingers.size){
     disallowClick=false;originPoint=localPoint(e);
-    prepareMove(pan?null:e.target.closest('[data-box]')?.dataset.box);
+    // Decide before a drag starts so a protected node never enters the
+    // preview, auto-pan or route recalculation paths.
+    prepareMove(!pan&&view.classList.contains('moveNodes')?e.target.closest('[data-box]')?.dataset.box:null);
   }else finishMove();
   fingers.set(e.pointerId,localPoint(e));
   if(fingers.size>1)disallowClick=true;

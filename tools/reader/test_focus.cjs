@@ -190,11 +190,13 @@ async function check(browser,file){
     await p.locator('#clearPins').click();
     await p.locator('#fitFocus').click();
     await checkView(left);
+    await p.locator('#moveNodes').click();
     const box=await p.locator('[data-node="'+first+'"]').boundingBox();
     const x=box.x+box.width/2,y=box.y+box.height/2;
     await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x-42,y-6,{steps:3});await p.mouse.up();
     assert(await p.locator('#resetLayout').isEnabled());
     await p.locator('#resetLayout').click();
+    await p.locator('#moveNodes').click();
     assert.deepEqual(await graph(p,left),full);
     await focus.uncheck();
     assert.deepEqual(await snapshot(p),saved);
@@ -308,9 +310,11 @@ async function check(browser,file){
       assert.deepEqual(await nested([a,b]),two);
       await p.locator('#undoLevel').click();
       assert.deepEqual(await nested([a]),one);
+      await p.locator('#moveNodes').click();
       const card=await node(a).boundingBox(),mx=card.x+card.width/2,my=card.y+card.height/2;
       await p.mouse.move(mx,my);await p.mouse.down();await p.mouse.move(mx+31,my-6,{steps:4});await p.mouse.up();
       assert(await p.locator('#resetLayout').isEnabled());
+      await p.locator('#moveNodes').click();
       await p.locator('#fitFocus').click();
       const moved=await nested([a]);
       await node(b).click({modifiers:['Shift']});

@@ -27,7 +27,8 @@ The standard input route runs the project's structural checker. It expects the `
 | Click or tap a card | Open Direct inputs. Click another card to add a level. Earlier levels keep priority over new ones. Click an expanded node to return to its level. |
 | Shift-click or right-click and choose View source | Open the source without adding a level. In Original, this highlights upstream dependencies and immediate users. |
 | Click an empty area | Keep the layout, selection, camera and open source. |
-| Drag a card or the background | Move a card or pan. Middle-drag also pans from a card. Roll the wheel to zoom at the pointer. Escape cancels a drag. |
+| Drag anywhere | Pan the graph, even when starting on a card. Roll the wheel to zoom at the pointer. |
+| Move nodes | Off by default. Turn it on to reposition individual cards with a left drag. Dragging the background or using the middle button still pans. Escape cancels a node drag. Turn it off to protect the new positions. Single clicks open Direct inputs in either mode. |
 | Right-click a node | Change layout, start a new chain with Start here, pin inputs, enlarge the statement or visit its original page. Shift-right-click opens the browser menu. |
 | Click a level number or Fit focus | Frame one level or all expanded levels. Fit upstream also includes indirect dependencies. Fit shows the whole graph. |
 | Undo level or Back | Remove the most recent level and restore its viewport, or follow reading history. |

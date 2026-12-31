@@ -26,6 +26,29 @@ async function exercise(browser,file){
   p.on('pageerror',e=>errors.push(e.message));
   p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())});
   p.setDefaultTimeout(6000);
+  const move=el('#moveNodes');
+  async function toggleMovement(enabled){
+    const before=await state();
+    await move.click();
+    assert.equal(await move.getAttribute('aria-pressed'),String(enabled));
+    assert.deepEqual(await state(),before,'Changing drag mode disturbed the view');
+  }
+  async function panFromCard(button='left'){
+    const before=await state(),card=await node(root).boundingBox();
+    const x=card.x+card.width/2,y=card.y+card.height/2;
+    const selection=await el('#detail').innerText();
+    await p.mouse.move(x,y);await p.mouse.down({button});
+    await p.mouse.move(x+29,y-18,{steps:4});await frame();
+    assert.equal(await el('.beingMoved').count(),0);
+    await p.mouse.up({button});await frame();
+    const after=await state(),current=await node(root).boundingBox();
+    assert.notEqual(after[0],before[0],'Drag did not pan the graph');
+    assert.deepEqual(after.slice(1),before.slice(1),'Pan moved a node or changed a dependency');
+    assert.equal(await el('#detail').innerText(),selection);
+    assert(Math.abs(current.x-card.x-29)<.1&&Math.abs(current.y-card.y+18)<.1,'Pan distance changed with zoom');
+    await el(before[4].length?'#fitFocus':'#fit').click();
+    assert.deepEqual(await state(),before);
+  }
   async function interrupt(how){
     const box=await node(root).boundingBox(),v=await el('#viewport').boundingBox();
     const before=await state();
@@ -58,14 +81,24 @@ async function exercise(browser,file){
     const initial=await camera();
     await el('#fit').click();
     assert.equal(await camera(),initial,'Progress message affected the first fit');
+    assert.equal(await move.getAttribute('aria-pressed'),'false');
+    await panFromCard();
+    await toggleMovement(true);
+    await panFromCard('middle');
     await interrupt('blur');
+    await toggleMovement(false);
     await node(root).tap();
     assert.deepEqual(await levels(),[root]);
+    await panFromCard();
+    await toggleMovement(true);
     if(child)await node(child).click();
     const expected=child?[root,child]:[root];
     assert.deepEqual(await levels(),expected);
+    assert.equal(await move.getAttribute('aria-pressed'),'true');
     await interrupt('Escape');
     await interrupt('pointercancel');
+    await toggleMovement(false);
+    await panFromCard();
     await el('#magnify').click();
     await p.keyboard.press('Escape');await frame();
     assert.deepEqual(await levels(),expected);
@@ -88,6 +121,9 @@ async function exercise(browser,file){
       assert.deepEqual(await levels(),expected);
       await p.evaluate(()=>{
         const v=document.getElementById('viewport').getBoundingClientRect();
+        const toggle=document.getElementById('moveNodes').getBoundingClientRect();
+        if(toggle.width<30||toggle.left<v.left||toggle.right>v.right+1||toggle.bottom>v.top+1)
+          throw Error('Move nodes control outside toolbar at '+innerWidth);
         const pdf=document.querySelector('a.open').getBoundingClientRect();
         if(pdf.right>innerWidth+1||pdf.top<0||pdf.bottom>innerHeight||v.width<1||v.height<1)
           throw Error('Unusable view at '+innerWidth);
@@ -102,7 +138,7 @@ async function exercise(browser,file){
     assert(await el('#inspector').isHidden());
     assert.equal(await el('html').getAttribute('data-reader'),'ready');
     assert.deepEqual(errors,[]);
-    console.log(file,'interrupted drags, touch, keyboard, find and six viewport sizes OK');
+    console.log(file,'default pan, opt-in node dragging, interrupted drags, touch, keyboard, find and six viewport sizes OK');
   }finally{await p.close()}
 }
 (async()=>{
