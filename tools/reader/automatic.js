@@ -231,7 +231,8 @@ let trail=[],marked='',previous=[];
 const inspected=()=>trail.at(-1)||'';
 const leaf=k=>'<button class="leaf" data-to="'+k+'"><span>'+name(k)+'</span>'+heading(k)+'</button>';
 function show(){
-  const k=inspected();$('inspector').hidden=!k;
+  const k=inspected();$('focusBar').hidden=!k;
+  if(!k)setSource(false);
   $('direct').disabled=!k;$('back').disabled=!previous.length&&trail.length<2;pinControl(k);
   if(k){
     const row=data[k],pages=[...new Set(row.rects.map(r=>r[0]))];
@@ -263,7 +264,7 @@ function select(k,glyph='',context='',fresh=false){
   if(fresh)trail=[];
   trail=trail.includes(k)?trail.slice(0,trail.indexOf(k)+1):[...trail,k];marked=glyph;show();
 }
-function closeSource(){trail=[];previous=[];marked='';show()}
+function clearSelection(){trail=[];previous=[];marked='';show()}
 function search(){
   const q=$('lookup').value.trim(),norm=s=>s.toLowerCase().replace(/[\\{}\s]/g,'');
   const exact=keys.filter(k=>data[k].marks.includes(q));

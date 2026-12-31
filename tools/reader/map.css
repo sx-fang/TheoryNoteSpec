@@ -323,16 +323,53 @@ header .choices button{min-width:24px;min-height:24px;height:24px;padding:0 6px;
 #pin svg,.pinTitle svg{width:17px;height:17px}
 #pin{border:1px solid var(--frame,#bfcecf);padding:4px 9px;border-radius:7px;color:var(--teal)}
 #pin:disabled,#resetLayout:disabled{color:var(--mut);border-color:var(--line)}
-#focusBar{display:grid;gap:4px;padding:5px 14px 10px;border-bottom:1px solid var(--line);font-size:13px}
-.focusHead{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-height:31px}
-.focusHead:has(#fitUpstream:not([hidden])) strong{display:none}
+/* Selection controls float over the canvas without resizing the board. */
+.graph{position:relative;container-type:inline-size}
+#focusBar:not([hidden]){
+  position:absolute;z-index:5;bottom:9px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;width:max-content;max-width:calc(100% - 16px);
+  gap:6px;padding:4px;background:var(--chrome,#fff);border:1px solid var(--frame,#bfcecf);
+  border-radius:11px;box-shadow:0 3px 12px #0c203425;font-size:13px;white-space:nowrap;
+}
+.dockActions,.dockScroll,#sourceToggle,#back{display:flex;align-items:center;gap:4px}
+.dockScroll{overflow-x:auto;overscroll-behavior:contain;scrollbar-width:thin;gap:6px}
+.dockScroll>*{flex:none}
+#focusBar button{min-height:29px;border-radius:6px}
+#focusBar button:focus-visible{outline-offset:-2px}
+#focusBar :is(#sourceToggle,#back,#pin,#moreActions,#clearSelection){min-width:30px;padding:0 6px;justify-content:center}
+#sourceToggle svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+#moreActions{font:20px/1 "Segoe UI",sans-serif}
+#clearSelection{font-size:12px;color:var(--mut);border-left:1px solid var(--line)}
+#focusBar :is(#sourceToggle,#back,#pin,#moreActions,#clearSelection):enabled:hover{background:var(--foam);color:var(--teal)}
+#sourceToggle[aria-expanded=true]{background:var(--teal);color:var(--surface,#fff)}
+#focusBar #pin{border-color:transparent}
+#focusBar #pin[aria-pressed=true]{border-color:var(--pin-border)}
+#focusBar #back:disabled{color:var(--mut)}
+#focusBar #focusScope button{min-height:25px;font-size:12.5px;padding:0 7px}
+#focusBar #levelList{max-width:clamp(115px,23cqw,440px);padding:0}
+#focusBar #levelList button,#focusBar #undoLevel{padding-block:2px}
+#focusBar .dockScroll button{flex:none}
+@container(max-width:1050px){
+  #focusBar #sourceToggle span,#focusBar #back span,#focusBar #pin span{display:none}
+  #focusBar .dockActions{gap:1px}
+}
+@container(max-width:910px){
+  #focusBar:not([hidden]){bottom:4px;max-width:calc(100% - 8px);padding:3px;gap:3px}
+  #focusBar #focusScope{display:none}
+}
+@container(max-width:595px){
+  #focusBar #levelBar{display:none}
+}
+@container(max-width:385px){
+  #focusBar :is(#fitFocus,#fitUpstream){font-size:12px;padding-inline:4px;text-transform:capitalize}
+  #focusBar :is(#fitFocus,#fitUpstream) span{display:none}
+  #focusBar .dockScroll{gap:3px}
+}
 @media(min-width:761px) and (min-height:480px){
   #inspector:not([hidden]){display:flex;flex-direction:column;overflow:hidden}
   #inspector #detail{overflow-y:auto;overscroll-behavior:contain;min-height:0}
 }
-#focusScope button{padding-inline:5px}
 #levelBar:not([hidden]),#levelList{display:flex;align-items:center;gap:5px;min-width:0}
-#focusBar{grid-template-columns:minmax(0,1fr)}
 #levelList{overflow-x:auto;scrollbar-width:thin;padding:3px 1px;overscroll-behavior:contain}
 #levelList button,#undoLevel{display:flex;align-items:center;gap:6px;white-space:nowrap;border-radius:6px;padding:5px 7px;font-size:12px}
 #levelList button{border:1px solid var(--frame,#bfcecf);background:var(--control,#fff)}

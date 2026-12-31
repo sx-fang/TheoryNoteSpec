@@ -87,7 +87,11 @@ async function exercise(browser,file){
     await panFromCard('middle');
     await interrupt('blur');
     await toggleMovement(false);
+    const wide=await el('#viewport').boundingBox();
+    assert(await el('#focusBar').isHidden());
     await node(root).tap();
+    assert(await el('#inspector').isHidden()&&await el('#focusBar').isVisible());
+    assert.deepEqual(await el('#viewport').boundingBox(),wide,'Left click shrank the graph');
     assert.deepEqual(await levels(),[root]);
     await panFromCard();
     await toggleMovement(true);
@@ -99,18 +103,35 @@ async function exercise(browser,file){
     await interrupt('pointercancel');
     await toggleMovement(false);
     await panFromCard();
+    assert(await el('#inspector').isHidden(),'Nested inputs opened Source');
+    const focusedState=await state();
+    await node(child||root).click({button:'right'});await frame();
+    assert(await el('#inspector').isVisible()&&await el('#quickMenu').isHidden());
+    assert.equal(await el('#detail .kicker span').first().textContent(),data[child||root].id);
+    assert.deepEqual(await state(),focusedState,'Opening Source changed the graph');
     await el('#magnify').click();
     await p.keyboard.press('Escape');await frame();
     assert.deepEqual(await levels(),expected);
     assert.equal(await el('dialog[open]').count(),0);
-    await el('#dismiss').click();
+    await el('#dismiss').click();await frame();
+    assert(await el('#inspector').isHidden());
+    assert.deepEqual(await el('#viewport').boundingBox(),wide);
+    assert.deepEqual(await state(),focusedState,'Closing Source lost a level or changed the camera');
+    if(child){
+      await node(root).click({button:'right'});await frame();
+      assert.equal(await el('#detail .kicker span').first().textContent(),data[root].id);
+      await p.keyboard.press('Escape');await frame();
+      assert(await el('#inspector').isHidden());
+      assert.deepEqual(await state(),focusedState,'Inspecting an earlier level changed the layout');
+    }
+    await el('#clearSelection').click();
     assert.equal(await camera(),initial);
     assert.equal(await el('#focusScope').getAttribute('data-value'),'original');
     await p.keyboard.press('/');
     await el('#hits [data-to="'+root+'"]').click();
     assert(await el('#inspector').isVisible());
     assert.deepEqual(await levels(),[],'Find incorrectly opened a level');
-    await el('#dismiss').click();await el('#fit').click();
+    await el('#dismiss').click();await el('#clearSelection').click();await el('#fit').click();
     await node(root).focus();
     await p.keyboard.press('Enter');
     assert.deepEqual(await levels(),[root]);
@@ -130,12 +151,16 @@ async function exercise(browser,file){
         if(toggle.width<30||controls.some((b,i)=>b.width<20||b.left<0||b.right>innerWidth+1||b.top<0||b.bottom>bar.bottom||
           controls.slice(i+1).some(c=>Math.min(c.right,b.right)-Math.max(c.left,b.left)>1&&Math.min(c.bottom,b.bottom)-Math.max(c.top,b.top)>1)))
           throw Error('Clipped or overlapping toolbar control at '+innerWidth);
+        const dock=document.getElementById('focusBar').getBoundingClientRect();
+        const controlsRow=document.querySelector('.dockScroll');
+        if(!dock.width||dock.left<0||dock.right>innerWidth+1||dock.bottom>v.bottom||controlsRow.scrollWidth>controlsRow.clientWidth+1)
+          throw Error('Unreachable selection control at '+innerWidth);
         const pdf=document.querySelector('a.open').getBoundingClientRect();
         if(pdf.right>innerWidth+1||pdf.top<0||pdf.bottom>innerHeight||v.width<1||v.height<1)
           throw Error('Unusable view at '+innerWidth);
         for(const e of document.querySelectorAll('[data-node]:not(.indirectNode):not(.contextNode)')){
           const b=e.getBoundingClientRect();
-          if(!(b.width>0&&b.height>0&&b.x>=v.x-1&&b.y>=v.y-1&&b.right<=v.right+1&&b.bottom<=v.bottom+1))
+          if(!(b.width>0&&b.height>0&&b.x>=v.x-1&&b.y>=v.y-1&&b.right<=v.right+1&&b.bottom<=dock.top+1))
             throw Error('Off-screen focused node '+e.dataset.node+' at '+innerWidth);
         }
       });
@@ -147,15 +172,19 @@ async function exercise(browser,file){
         assert.equal(await el('#noteInfo .legend span').count(),4);
         await p.keyboard.press('Escape');await frame();
         assert(await el('#noteInfo').isHidden());
-        assert(await el('#inspector').isVisible());
+        assert(await el('#inspector').isHidden());
         assert.deepEqual(await state(),before,'Title and legend disturbed the graph');
+        await el('#sourceToggle').click();await frame();
+        assert(await el('#inspector').isVisible());
+        await el('#dismiss').click();await frame();
+        assert.deepEqual(await state(),before,'Source disturbed a resized graph');
       }
     }
     await p.keyboard.press('Escape');
-    assert(await el('#inspector').isHidden());
+    assert(await el('#inspector').isHidden()&&await el('#focusBar').isHidden());
     assert.equal(await el('html').getAttribute('data-reader'),'ready');
     assert.deepEqual(errors,[]);
-    console.log(file,'default pan, opt-in node dragging, interrupted drags, touch, keyboard, find and compact toolbar at',sizes.length,'viewport sizes OK');
+    console.log(file,'default pan, opt-in node dragging, interrupted drags, touch, keyboard, find, independent Source panel and compact toolbar at',sizes.length,'viewport sizes OK');
   }finally{await p.close()}
 }
 (async()=>{

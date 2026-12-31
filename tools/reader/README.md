@@ -23,16 +23,16 @@ The generator reads files without running TeX or project scripts. Standard check
 | --- | --- |
 | Click the title or Legend | Show the full title and link colors. Escape dismisses this panel. |
 | Hover in On demand | Preview direct inputs when nothing is selected. Original layout also offers Results and All. |
-| Click a card | Expand Direct inputs. Click another to add a level, or an expanded card to revisit it. Earlier levels keep priority. |
-| Shift-click | Read the original statement. In Original, highlight upstream dependencies. Orange links lead to immediate users. |
+| Click a card | Expand Direct inputs without opening Source. Click another card to add a level or revisit an expanded card. Earlier levels keep priority. |
+| Right-click a card | Open Source. Shift-click or the Source button also works. Close with × or Escape to keep the selection, levels and zoom. |
 | Find or `/` | Search by symbol key, title or label. Follow Symbols to the declaration. |
 | Drag or scroll | Pan from any card or background, or zoom at the pointer. Enable Move nodes to reposition cards. Escape cancels a drag. Blank clicks keep the view. |
-| Right-click a card | Pin links, start a new chain, enlarge the statement, open its page or choose Full context to group upstream nodes and immediate users. |
+| Use the floating controls | Pin dependencies, change layouts or choose ⋯ for more actions, including Start here, Enlarge and Original page. Narrow windows also list layouts and levels there. |
 | Fit focus / Fit upstream / Fit | Frame expanded levels, include indirect dependencies or show the entire graph. |
 | Undo level / Back | Restore the previous level and viewport or follow reading history. |
-| Original / Reset layout | Return to the overview with manual positions preserved, or clear adjustments in the current layout. |
+| Clear / Reset layout | Clear the selection and restore the overview, or remove manual adjustments in the current layout. |
 
-Direct inputs shows shared nodes once and keeps indirect paths lighter. **Direct only** hides unpinned indirect links without moving cards. At low zoom, cards show labels. Zoom in for the original type, or open Source for the shared title, premises and selected clause. Symbols without an exact glyph use their searchable source key. Local binders have no per-glyph hotspots.
+Orange links lead to immediate users. Direct inputs shows shared nodes once and keeps indirect paths lighter. **Direct only** hides unpinned indirect links without moving cards. At low zoom, cards show labels. Zoom in for the original type, or open Source for the shared title, premises and selected clause. Symbols without an exact glyph use their searchable source key. Local binders have no per-glyph hotspots.
 
 ## Use an existing project checker
 

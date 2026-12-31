@@ -119,6 +119,7 @@ function pinControl(key){
   b.disabled=!inputs[key]?.length;
   b.setAttribute('aria-pressed',String(locked));
   b.querySelector('span').textContent=locked?'Unpin':'Pin';
+  b.setAttribute('aria-label',locked?'Unpin':'Pin');
   b.title=b.disabled?'No dependencies':locked?'Unpin dependencies':
     ($('direct').checked||directFocus())?'Pin direct dependencies':'Pin all upstream dependencies';
 }
@@ -228,6 +229,9 @@ function readViewport(){
   const r=view.getBoundingClientRect();
   tx+=viewX-r.x;ty+=viewY-r.y;
   vw=r.width;vh=r.height;viewX=r.x;viewY=r.y;
+  // Fit to the unobstructed area, while still letting the map pan behind the controls.
+  const dock=$('focusBar');
+  if(!dock.hidden)vh=Math.max(1,Math.min(vh,dock.getBoundingClientRect().top-viewY-4));
 }
 function resize(){readViewport();applyView()}
 function bringIntoView(k){
@@ -338,9 +342,22 @@ view.addEventListener('focusin',e=>{
 // @end NAV
 
 // @begin EVENTS
-function inspectNode(k){
-  select(k,'','',true);
+// A visible source panel is independent of the selection and its layout.
+function setSource(open){
+  $('inspector').hidden=!open;
+  $('sourceToggle').setAttribute('aria-expanded',String(open));
 }
+function inspectNode(k){
+  if(base(inspected())!==k){
+    const camera=[tx,ty,scale];
+    select(k,'','',true);
+    [tx,ty,scale]=camera;
+    applyView();
+  }
+  setSource(true);
+}
+$('sourceToggle').onclick=()=>setSource($('inspector').hidden);
+$('clearSelection').onclick=()=>clearSelection();
 document.addEventListener('click',event=>{
   const b=event.target.closest('button');
   if(!b)return;
@@ -353,7 +370,7 @@ document.addEventListener('click',event=>{
   else if(d.unpin){pins.delete(d.unpin);refreshPins()}
   else if(d.to){
     const fresh=!!b.closest('dialog,#board');
-    if(b.closest('dialog'))$('finder').close();
+    if(b.closest('dialog')){$('finder').close();setSource(true)}
     select(d.to,d.glyph,d.context,fresh);
   }else if(d.depth!==undefined){previous.push({trail:[...trail],marked});trail=trail.slice(0,Number(d.depth)+1);marked='';show()}
   else if(b.id==='back'){
@@ -364,7 +381,7 @@ document.addEventListener('click',event=>{
     else{trail.pop();marked=''}
     show();
   }
-  else if(b.id==='dismiss')closeSource();
+  else if(b.id==='dismiss')setSource(false);
   else if(b.id==='browse')browse();
   else if(b.id==='close')$('finder').close();
   else if(b.id==='magnify')enlarge();
@@ -377,7 +394,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if($('noteInfo').matches(':popover-open'))return;
     if(fingers.size)cancelGesture();
-    else closeSource();
+    else if(!$('inspector').hidden)setSource(false);
+    else clearSelection();
   }
   if(e.key==='/'){e.preventDefault();browse()}
 });
@@ -395,8 +413,7 @@ view.addEventListener('pointerover',e=>{
 });
 view.addEventListener('pointerleave',()=>{if(!inspected())illuminate('')});
 
-// Right-click actions refer to the hit card. Preview and pin do not
-// navigate away from the statement currently being read.
+// Right-click opens the card itself. Keep the action menu off the card.
 const quick=$('quickMenu');
 function hideQuick(){quick.hidden=true;quick.replaceChildren()}
 function openLayout(k,mode){
@@ -410,7 +427,16 @@ function openLayout(k,mode){
 view.addEventListener('contextmenu',e=>{
   if(e.shiftKey||dragging)return;
   e.preventDefault();
-  const k=e.target.closest('[data-box]')?.dataset.box,selected=base(inspected());
+  const k=e.target.closest('[data-box]')?.dataset.box;
+  if(k){hideQuick();inspectNode(k);return}
+  showQuick('',e.clientX,e.clientY,!e.button);
+});
+$('moreActions').onclick=e=>{
+  const r=$('moreActions').getBoundingClientRect();
+  showQuick(base(inspected()),r.left,r.top,!e.detail,true);
+};
+function showQuick(k,x,y,keyboard,above=false){
+  const selected=base(inspected());
   hideQuick();
   const title=document.createElement('strong');
   title.textContent=k?name(k):'Graph';
@@ -424,6 +450,9 @@ view.addEventListener('contextmenu',e=>{
     if(focused?.direct)action('restart','Start here',()=>restartInputs(k));
     action('full','Full context',()=>openLayout(k,'full'));
     action('source','View source',()=>inspectNode(k));
+    if(focused?.direct&&!$('levelBar').getClientRects().length){
+      focused.levels.forEach(({key},i)=>action('level-'+i,'Level '+(i+1)+' · '+name(key),()=>visitLevel(i)));
+    }
     if(inputs[k].length)action('pin',pins.has(k)?'Unpin':directFocus()||$('direct').checked?
       'Pin direct inputs':'Pin all dependencies',()=>togglePin(k));
     action('enlarge','Enlarge statement',()=>enlarge(k));
@@ -438,12 +467,12 @@ view.addEventListener('contextmenu',e=>{
   if(focused?.direct&&focused.levels.length>1)action('undo','Undo level',undoLevel);
   if(focused)action('original','Original layout',()=>openLayout(selected,'original'));
   if(!$('back').disabled)action('back','Back',()=>$('back').click());
-  if(selected)action('close','Close source',closeSource);
+  if(selected)action('close','Clear selection',clearSelection);
   quick.hidden=false;
-  quick.style.left=clamp(e.clientX,6,innerWidth-quick.offsetWidth-6)+'px';
-  quick.style.top=clamp(e.clientY,6,innerHeight-quick.offsetHeight-6)+'px';
-  if(!e.button)quick.querySelector('button').focus({preventScroll:true});
-});
+  quick.style.left=clamp(x,6,innerWidth-quick.offsetWidth-6)+'px';
+  quick.style.top=clamp(above?y-quick.offsetHeight-6:y,6,innerHeight-quick.offsetHeight-6)+'px';
+  if(keyboard)quick.querySelector('button').focus({preventScroll:true});
+}
 document.addEventListener('pointerdown',e=>{
   if(!quick.hidden&&!quick.contains(e.target))hideQuick();
 },true);

@@ -22,7 +22,7 @@ With `pdfplumber`, `pypdf` and Poppler’s `pdftocairo` available, build the exa
 python -B -X utf8 tools/reader/portable.py template/theory_note_template.tex -o local/example.reader.html
 ```
 
-Click a theorem to see its direct inputs. Click an input to trace the next level. Shift-click for the original statement, or press `/` to find a symbol. Drag to pan and scroll to zoom. Click the title for the legend.
+Click a theorem to expand its direct inputs, then click an input to go deeper. Right-click for the original statement. Closing Source keeps the graph in place. Drag to pan, scroll to zoom, press `/` to find a symbol or click the title for the legend.
 
 For your own note, run `python -B -X utf8 tools/reader/portable.py path/to/note.tex` with matching `.json` and `.pdf` files. See [reader options and project adapters](tools/reader/README.md). To package the generator separately, run `python -B tools/reader/package_reader.py local/reader.zip`.
 

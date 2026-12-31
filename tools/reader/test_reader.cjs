@@ -43,6 +43,7 @@ async function visit(browser,file,fault){
     assert((await visible())>0);
     await p.locator('#pin').click();const pinned=await visible();
     await p.locator('#dismiss').click();assert.equal(await visible(),pinned);
+    await p.locator('#clearSelection').click();assert.equal(await visible(),pinned);
     await p.locator('#clearPins').click();assert.equal(await visible(),0);
     await p.locator('#browse').click();
     const wanted=Object.keys(data).find(k=>new Set(data[k].rects.map(r=>r[0])).size>1)||first;
@@ -53,7 +54,7 @@ async function visit(browser,file,fault){
     await p.locator('#detail [data-page]').last().click();
     assert.equal(await p.locator('#pageTitle').innerText(),'Page '+data[wanted].rects.at(-1)[0]);
     await p.locator('#closePaper').click();
-    await p.locator('#dismiss').click();await p.locator('#fit').click();
+    await p.locator('#dismiss').click();await p.locator('#clearSelection').click();await p.locator('#fit').click();
     assert.equal(await p.locator('#moveNodes').getAttribute('aria-pressed'),'false');
     await p.locator('#moveNodes').click();
     const r=await root.boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;
@@ -68,7 +69,11 @@ async function visit(browser,file,fault){
     const after=await root.boundingBox();
     assert(Math.abs(after.x-r.x)<.3&&Math.abs(after.y-r.y)<.3);
     // Exercise the actual mouse controls on the standalone page.
-    const right=()=>root.click({button:'right'});
+    const actions=()=>p.locator('#moreActions').click();
+    const right=async()=>{
+      await root.click({button:'right'});
+      assert(await p.locator('#inspector').isVisible()&&await p.locator('#quickMenu').isHidden());
+    };
     const menu=id=>p.locator('#quickMenu [data-action="'+id+'"]').click();
     const choice=(group,id)=>p.locator('#'+group+' [data-value="'+id+'"]').click();
     const position=()=>p.locator('#board').evaluate(el=>el.style.transform);
@@ -78,30 +83,34 @@ async function visit(browser,file,fault){
     assert.notEqual(await position(),before);
     assert(await p.locator('#resetLayout').isDisabled()&&await p.locator('#inspector').isHidden());
     await p.locator('#fit').click();
-    await right();await menu('enlarge');
+    await right();
+    assert.equal(await p.locator('#detail .kicker span').first().textContent(),data[first].id);
+    await p.locator('#dismiss').click();
+    assert(await p.locator('#inspector').isHidden());
+    await actions();await menu('enlarge');
     assert(await p.locator('#zoom').isVisible());await p.locator('#zoomClose').click();
-    await right();await menu('page');
+    await actions();await menu('page');
     assert.equal(await p.locator('#pageTitle').innerText(),'Page '+data[first].rects[0][0]);
     await p.locator('#closePaper').click();
-    await right();await menu('pin');
+    await actions();await menu('pin');
     assert(await p.locator('#pins').isVisible()&&await p.locator('#inspector').isHidden());
-    await right();await menu('pin');
+    await actions();await menu('pin');
     assert(await p.locator('#pins').isHidden());
-    await right();await menu('inputs');
+    await actions();await menu('inputs');
     assert.equal(await p.locator('#focusScope').getAttribute('data-value'),'inputs');
     const closure=new Set([first]);
     for(const k of closure)for(const t of data[k].needs)closure.add(t);
     assert.equal(await p.locator('[data-focus-link]:not(.quiet)').count(),
       [...closure].reduce((n,k)=>n+data[k].needs.length,0));
     assert.equal(await p.locator('[data-focus-link]:not(.secondaryLink)').count(),data[first].needs.length);
-    await right();await p.keyboard.press('Escape');
+    await right();await actions();await p.keyboard.press('Escape');
     assert(await p.locator('#quickMenu').isHidden()&&await p.locator('#inspector').isVisible());
-    await right();await menu('full');
+    await actions();await menu('full');
     assert.equal(await p.locator('#focusScope').getAttribute('data-value'),'full');
     await root.click();
     assert.equal(await p.locator('#focusScope').getAttribute('data-value'),'inputs');
     assert.equal(await p.locator('[data-level-key]').count(),1);
-    await right();await menu('original');
+    await actions();await menu('original');
     const selected=await position();
     for(const mode of ['all','results','focus']){
       await choice('lineMode',mode);
@@ -115,10 +124,10 @@ async function visit(browser,file,fault){
       assert.equal(await position(),selected);
     }
     await p.locator('#dismiss').click();
-    await right();await menu('source');
+    await actions();await menu('source');
     assert.equal(await root.getAttribute('aria-pressed'),'true');
     assert.equal(await p.locator('#focusScope').getAttribute('data-value'),'original');
-    await p.locator('#dismiss').click();
+    await p.locator('#dismiss').click();await p.locator('#clearSelection').click();
     const v=await p.locator('#viewport').boundingBox();
     await p.mouse.click(v.x+v.width-4,v.y+v.height-4,{button:'right'});
     const menuRect=await p.locator('#quickMenu').boundingBox();

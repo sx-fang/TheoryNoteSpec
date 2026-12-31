@@ -266,11 +266,14 @@ async function check(browser,file){
       .filter(c=>data[c].needs.length&&!data[a].needs.includes(c)).map(c=>[a,b,c])))[0];
     if(chain){
       await focus.uncheck();
-      await p.locator('#dismiss').click();
+      await p.locator('#dismiss').click();await p.locator('#clearSelection').click();
       await p.locator('#fit').click();
       const node=id=>p.locator('[data-node="'+id+'"]');
       const action=async(id,op='inputs')=>{
         await node(id).click({button:'right',timeout:4000});
+        assert(await p.locator('#inspector').isVisible());
+        await p.locator('#dismiss').click();
+        await p.locator('#moreActions').click();
         await p.locator('#quickMenu [data-action="'+op+'"]').click({timeout:3000});
       };
       const view=()=>p.locator('#board').evaluate(el=>el.style.transform);
@@ -318,6 +321,8 @@ async function check(browser,file){
       await p.locator('#fitFocus').click();
       const moved=await nested([a]);
       await node(b).click({modifiers:['Shift']});
+      assert.deepEqual(await nested([a]),moved);
+      await p.locator('#dismiss').click();
       assert.deepEqual(await nested([a]),moved);
       await p.locator('#focusScope [data-value=inputs]').click();
       const expanded=await nested([a,b],moved);

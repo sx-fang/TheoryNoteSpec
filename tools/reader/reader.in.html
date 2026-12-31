@@ -109,15 +109,17 @@ dialog .panelTop{position:sticky;top:0;background:white;z-index:1}
 <span class="pinTitle"><svg aria-hidden="true"><use href="#pinIcon"/></svg>Pinned</span>
 <div id="pinList"></div><button id="clearPins">Clear pins</button>
 </div>
-<div id="viewport" role="region" aria-label="Statement graph" aria-description="Click a node to expand its direct inputs. Shift-click to view its source. Drag anywhere to pan." tabindex="0">
+<div id="viewport" role="region" aria-label="Statement graph" aria-description="Click a node to expand its direct inputs. Right-click to view its source. Drag anywhere to pan." tabindex="0">
 <div id="board"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div>
 </div>
-</section>
-<aside id="inspector" hidden><div class="panelTop"><h2>Source</h2><div class="row"><button id="pin" aria-pressed="false"><svg aria-hidden="true"><use href="#pinIcon"/></svg><span>Pin</span></button><button class="back" id="back">← Back</button><button id="dismiss" aria-label="Close source" title="Close source">×</button></div></div>
-<div id="focusBar">
-<div class="focusHead"><strong>Layout</strong><span id="focusCount" aria-live="polite"></span>
-<button id="fitUpstream" hidden title="Fit every upstream dependency without rearranging the graph">Fit upstream</button>
-<button id="fitFocus" hidden title="Fit the selection, its dependencies and its direct uses">Fit focus</button></div>
+<nav id="focusBar" hidden aria-label="Selection controls">
+<div class="dockActions">
+<button id="sourceToggle" title="Show or hide source" aria-label="Source" aria-controls="inspector" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M12 3v14M5 7h4M5 10h3"/></svg><span>Source</span></button>
+<button class="back" id="back" title="Back" aria-label="Back">←<span>Back</span></button>
+<button id="pin" aria-pressed="false"><svg aria-hidden="true"><use href="#pinIcon"/></svg><span>Pin</span></button>
+<button id="moreActions" aria-label="More actions" title="More actions" aria-controls="quickMenu">⋯</button>
+</div>
+<div class="dockScroll">
 <div id="focusScope" class="choices" role="group" aria-label="Layout">
 <button data-value="original" title="Restore the original view and manual positions">Original</button>
 <button data-value="full" title="Arrange all upstream dependencies and direct users">Full context</button>
@@ -125,7 +127,14 @@ dialog .panelTop{position:sticky;top:0;background:white;z-index:1}
 </div>
 <div id="levelBar" hidden><div id="levelList" role="group" aria-label="Expanded nodes in layout priority order"></div>
 <button id="undoLevel" title="Collapse the most recent level and restore the previous view">Undo level</button></div>
+<button id="fitFocus" hidden title="Fit the selection, its dependencies and its direct uses" aria-label="Fit focus"><span>Fit </span>focus</button>
+<button id="fitUpstream" hidden title="Fit every upstream dependency without rearranging the graph" aria-label="Fit upstream"><span>Fit </span>upstream</button>
 </div>
+<button id="clearSelection" title="Clear selection and return to the overview" aria-label="Clear selection">Clear</button>
+</nav>
+</section>
+<aside id="inspector" hidden aria-label="Source"><div class="panelTop"><h2>Source</h2><span id="focusCount" aria-live="polite"></span>
+<button id="dismiss" aria-label="Close source" title="Close source">×</button></div>
 <div id="detail" aria-live="polite"></div></aside>
 </main>
 <div id="quickMenu" hidden role="group" aria-label="Graph actions"></div>
