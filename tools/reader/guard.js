@@ -12,7 +12,7 @@ function reportFailure(e){
   document.getElementById('workspace').hidden=true;
   document.getElementById('workspace').style.display='none';
   for(const el of document.querySelectorAll('dialog[open]'))el.close();
-  for(const el of document.querySelectorAll('header button,header select'))el.disabled=true;
+  for(const el of document.querySelectorAll('header button,header select,header input'))el.disabled=true;
   panel.hidden=false;panel.setAttribute('role','alert');
   panel.textContent='Unable to display the graph. '+stats+'. '+message+' The original PDF is available above.';
   document.documentElement.dataset.reader='error';

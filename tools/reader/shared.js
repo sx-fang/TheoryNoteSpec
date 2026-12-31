@@ -375,6 +375,7 @@ document.addEventListener('keydown',e=>{
   if(e.defaultPrevented)return;
   if(document.querySelector('dialog[open]'))return;
   if(e.key==='Escape'){
+    if($('noteInfo').matches(':popover-open'))return;
     if(fingers.size)cancelGesture();
     else closeSource();
   }

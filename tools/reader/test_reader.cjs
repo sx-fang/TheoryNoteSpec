@@ -23,6 +23,8 @@ async function visit(browser,file,fault){
       const message=await p.locator('[role=alert]').innerText();
       assert.match(message,fault==='memory'?/memory/i:/time budget/);
       assert(await p.locator('#workspace').isHidden());assert(await p.locator('a.open').isVisible());
+      assert.equal(await p.locator('header :is(button,input,select):enabled').count(),0);
+      assert.match(await p.locator('a.open').getAttribute('href'),/^data:application\/pdf;base64,/);
       console.log(fault,message);return;
     }
     assert.equal(status,'ready');

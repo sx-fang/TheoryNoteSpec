@@ -68,38 +68,43 @@ dialog .panelTop{position:sticky;top:0;background:white;z-index:1}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns:xlink="http://www.w3.org/1999/xlink"><defs><symbol id="pinIcon" viewBox="0 0 20 20"><path d="M6 2h8m-7 0v6l-3 3v1h12v-1l-3-3V2m-3 10v6" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"/></symbol><!--SHEETS--></defs></svg>
 
 <header>
-<div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 6Q10 4 16 9Q22 4 29 6V25Q22 23 16 28Q10 23 3 25ZM16 9V28M7 11L12 13M7 16L12 18M20 13L25 11M20 18L25 16"/></svg>TheoryNoteSpec</div>
-<h1>__ORIGINAL_TITLE__</h1>
+<div class="identity">
+<h1><button id="noteTitle" popovertarget="noteInfo" title="__ORIGINAL_TITLE__"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 6Q10 4 16 9Q22 4 29 6V25Q22 23 16 28Q10 23 3 25ZM16 9V28M7 11L12 13M7 16L12 18M20 13L25 11M20 18L25 16"/></svg><span>__ORIGINAL_TITLE__</span></button></h1>
+<button id="legendToggle" popovertarget="noteInfo" title="Title and legend" aria-label="Title and legend"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h16" stroke="var(--teal)"/><path d="M2 10h16" stroke="currentColor"/><path d="M2 16h16" stroke="var(--legend-def,#7952bd)" stroke-dasharray="3 3"/></svg><span>Legend</span></button>
+</div>
+<div id="noteInfo" popover aria-label="Title and legend">
+<strong>TheoryNoteSpec</strong>
+<p>__ORIGINAL_TITLE__</p>
+<div class="legend"><span class="prem">Premises</span><span class="dep">Dependencies</span><span class="def">Definitions</span><span class="usage">Used by</span></div>
+</div>
+<div class="tools">
+<div id="lineMode" class="choices" role="group" aria-label="Overview links">
+<button data-value="focus" title="Show links on hover, selection or pin" aria-label="On demand"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2l12 9-6 1-3 5zM10 12l4 6"/></svg><span>On demand</span></button>
+<button data-value="results" title="Show links to results" aria-label="Results"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l5 10 5-10M3 3h4v3H3zM13 3h4v3h-4zM8 14h4v4H8z"/></svg><span>Results</span></button>
+<button data-value="all" title="Show all links" aria-label="All"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4zM4 4l12 12M4 16L16 4"/></svg><span>All</span></button>
+</div>
+<label title="Limit highlighted upstream links without moving nodes"><input type="checkbox" id="direct" aria-label="Direct only"><span>Direct<span> only</span></span></label>
+<button id="moveNodes" type="button" aria-label="Move nodes" aria-pressed="false" aria-controls="viewport" title="Enable dragging individual nodes">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M12 2v20M2 12h20M8.5 5.5 12 2l3.5 3.5M8.5 18.5 12 22l3.5-3.5M5.5 8.5 2 12l3.5 3.5M18.5 8.5 22 12l-3.5 3.5"/>
+</svg><span>Move nodes</span></button>
+<div class="zoomset"><button id="zoomOut" aria-label="Zoom out">−</button><button id="actual" title="Actual size" aria-label="Actual size">100%</button><button id="zoomIn" aria-label="Zoom in">+</button></div>
+<button id="fit" aria-label="Fit" title="Fit graph to window"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.55" fill="none" aria-hidden="true"><path d="M2 7V2H7M11 2H16V7M16 11V16H11M7 16H2V11"/></svg><span>Fit</span></button>
+<button id="resetLayout" title="Reset layout" aria-label="Reset layout" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3v5h5M3 8a7 7 0 1 1 .5 5"/></svg><span>Reset layout</span></button>
+</div>
 <div class="actions">
 <div id="theme" class="choices" role="group" aria-label="Color theme">
 <button data-value="light" title="Light" aria-label="Light"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="4"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M4 4l1.4 1.4m9.2 9.2L16 16M4 16l1.4-1.4m9.2-9.2L16 4"/></svg></button>
 <button data-value="dim" title="Dim" aria-label="Dim"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2"/><path d="M10 3a7 7 0 0 1 0 14Z" fill="currentColor"/></svg></button>
 <button data-value="dark" title="Dark" aria-label="Dark"><svg viewBox="0 0 20 20"><path d="M17.4 12.2A7.8 7.8 0 0 1 7.8 2.6a7.6 7.6 0 1 0 9.6 9.6Z"/></svg></button>
 </div>
-<button id="browse" aria-label="Search symbols and entries"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6.1"/><path d="M12.5 12.5L18 18"/></svg><span>Find</span></button>
-<button id="pages">Original pages</button>
+<button id="browse" title="Find symbols and entries" aria-label="Search symbols and entries"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6.1"/><path d="M12.5 12.5L18 18"/></svg><span>Find</span></button>
+<button id="pages" title="Original pages" aria-label="Original pages"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 2h8l3 3v11H6zM3 5v13h11M9 8h5M9 11h5"/></svg><span>Original pages</span></button>
 <a class="open" href="data:application/pdf;base64,__PDF_BYTES__" download="theory_note_template.pdf" title="Download the original PDF">PDF ↓</a>
 </div>
 </header>
 <main id="workspace">
 <section class="graph" aria-label="Statement graph">
-<div class="bar">
-<div class="legend"><span class="prem">Premises</span><span class="dep">Dependencies</span><span class="def">Definitions</span><span class="usage">Used by</span></div>
-<div class="tools">
-<div id="lineMode" class="choices" role="group" aria-label="Overview links">
-<button data-value="focus" title="Show links on hover, selection or pin">On demand</button>
-<button data-value="results" title="Show links to results">Results</button>
-<button data-value="all" title="Show all links">All</button>
-</div>
-<label title="Limit highlighted upstream links without moving nodes"><input type="checkbox" id="direct">Direct only</label>
-<button id="moveNodes" type="button" aria-label="Move nodes" aria-pressed="false" aria-controls="viewport" title="Enable dragging individual nodes">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-<path d="M12 2v20M2 12h20M8.5 5.5 12 2l3.5 3.5M8.5 18.5 12 22l3.5-3.5M5.5 8.5 2 12l3.5 3.5M18.5 8.5 22 12l-3.5 3.5"/>
-</svg><span>Move nodes</span></button>
-<div class="zoomset"><button id="zoomOut" aria-label="Zoom out">−</button><button id="actual" title="Actual size" aria-label="Actual size">100%</button><button id="zoomIn" aria-label="Zoom in">+</button></div>
-<button id="fit" title="Fit graph to window"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.55" fill="none" aria-hidden="true"><path d="M2 7V2H7M11 2H16V7M16 11V16H11M7 16H2V11"/></svg>Fit</button>
-<button id="resetLayout" disabled>Reset layout</button>
-</div></div>
 <div id="pins" hidden role="group" aria-label="Pinned dependencies">
 <span class="pinTitle"><svg aria-hidden="true"><use href="#pinIcon"/></svg>Pinned</span>
 <div id="pinList"></div><button id="clearPins">Clear pins</button>

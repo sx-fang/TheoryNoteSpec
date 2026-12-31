@@ -1,51 +1,42 @@
-# TheoryNote statement reader
+# Offline statement reader
 
-Explore the statement section of a TheoryNoteSpec note in an offline browser. Each card uses vector glyphs from the compiled PDF. The graph follows the recorded assumptions, definitions and result clauses. It adds no commentary or proof nodes. The original note remains independent of the reader.
-
-**An exported HTML file includes the whole PDF.** Keep the file private when the note or its proof pages are private.
+The reader shows the original PDF statements, their premises, definitions and immediate uses. The graph adds no explanations or proof nodes. **The HTML embeds the entire PDF**, including proof pages. Share it only with readers who may see the full note.
 
 ## Build a reader
 
-Use a trusted, reviewed TeX source, JSON manifest and PDF from the same revision. The generator reads these files without running TeX or project scripts. It uses Python 3.10 or later with `pdfplumber` and `pypdf`, and expects Poppler's `pdftocairo` on PATH. Tested with Python 3.12, pdfplumber 0.11.9, pypdf 6.21.4 and Poppler 25.02.0.
-
-Run from the repository root or the root of the extracted kit. The first command uses the compiled example.
+Use Python 3.10+, `pdfplumber`, `pypdf` and Poppler’s `pdftocairo` on PATH. From the repository or kit root, try the compiled example or supply your own trusted note.
 
 ```sh
 python -B -X utf8 tools/reader/portable.py template/theory_note_template.tex -o local/example.reader.html
 python -B -X utf8 tools/reader/portable.py path/to/note.tex
 ```
 
-By default the second command reads `note.json` and `note.pdf` beside the TeX file and writes `note.reader.html`. Use `--manifest`, `--pdf` and `-o` to change these paths. Open the output directly in a modern browser with JavaScript and SVG enabled. It requires no server, external fonts or network connection.
+The second command reads `note.tex`, `note.json` and `note.pdf` together and writes `note.reader.html`. Override paths with `--manifest`, `--pdf` and `-o`. Open the HTML directly in a modern browser. No server or network is needed.
 
-The standard input route runs the project's structural checker. It expects the `theorynote` class, plain-text titles, A4 vector pages with the original margins and named destinations, and a manifest with `entries`, `groups` and `clauses`. The reader checks printed labels, anchor sets, statement boundaries, proof heading, dependency closure and symbol targets. The proof section may start on the last statement page. Unsupported or ambiguous layouts can halt generation. Recompile after changing the note. Matching anchors alone cannot detect every stale PDF, and these checks cannot establish mathematical correctness.
+After each edit, recompile the note, verify the manifest and rebuild the graph from the same revision. Deliver the standalone PDF and matching HTML by default. If generation fails, flag the previous HTML as stale.
+
+The generator reads files without running TeX or project scripts. Standard checks expect the `theorynote` class, plain-text titles, A4 vector pages with original margins and named destinations, and a manifest with `entries`, `groups` and `clauses`. They check labels, boundaries, proof heading, dependencies and symbol targets. They cannot detect every stale PDF or establish mathematical correctness.
 
 ## Read the graph
 
 | Action | Effect |
 | --- | --- |
-| Hover in On demand | Preview direct inputs when no source is selected. |
-| Click or tap a card | Open Direct inputs. Click another card to add a level. Earlier levels keep priority over new ones. Click an expanded node to return to its level. |
-| Shift-click or right-click and choose View source | Open the source without adding a level. In Original, this highlights upstream dependencies and immediate users. |
-| Click an empty area | Keep the layout, selection, camera and open source. |
-| Drag anywhere | Pan the graph, even when starting on a card. Roll the wheel to zoom at the pointer. |
-| Move nodes | Off by default. Turn it on to reposition individual cards with a left drag. Dragging the background or using the middle button still pans. Escape cancels a node drag. Turn it off to protect the new positions. Single clicks open Direct inputs in either mode. |
-| Right-click a node | Change layout, start a new chain with Start here, pin inputs, enlarge the statement or visit its original page. Shift-right-click opens the browser menu. |
-| Click a level number or Fit focus | Frame one level or all expanded levels. Fit upstream also includes indirect dependencies. Fit shows the whole graph. |
-| Undo level or Back | Remove the most recent level and restore its viewport, or follow reading history. |
-| Original or close Source | Restore the overview and its manual positions. Reset layout explicitly removes manual adjustments in the current layout. |
-| Find or `/` | Search by symbol key, title or label. Exact symbol keys take priority. |
+| Click the title or Legend | Show the full title and link colors. Escape dismisses this panel. |
+| Hover in On demand | Preview direct inputs when nothing is selected. Original layout also offers Results and All. |
+| Click a card | Expand Direct inputs. Click another to add a level, or an expanded card to revisit it. Earlier levels keep priority. |
+| Shift-click | Read the original statement. In Original, highlight upstream dependencies. Orange links lead to immediate users. |
+| Find or `/` | Search by symbol key, title or label. Follow Symbols to the declaration. |
+| Drag or scroll | Pan from any card or background, or zoom at the pointer. Enable Move nodes to reposition cards. Escape cancels a drag. Blank clicks keep the view. |
+| Right-click a card | Pin links, start a new chain, enlarge the statement, open its page or choose Full context to group upstream nodes and immediate users. |
+| Fit focus / Fit upstream / Fit | Frame expanded levels, include indirect dependencies or show the entire graph. |
+| Undo level / Back | Restore the previous level and viewport or follow reading history. |
+| Original / Reset layout | Return to the overview with manual positions preserved, or clear adjustments in the current layout. |
 
-In **Direct inputs**, shared nodes appear once. Direct edges remain visible for each expanded level. Indirect dependencies have lighter paths and their own layout. Other nodes remain available as labels below. Orange marks immediate users. **Direct only** hides unpinned indirect edges without moving nodes. Pin preserves the chosen edge set when you navigate. **Full context** arranges upstream dependencies and immediate users together, placing unrelated cards to the right. In **Original**, choose On demand, Results or All for background edges.
-
-At overview scale, cards show labels and, where space and complete glyphs allow, declared symbols. Zoom in, open Source or use Enlarge to read the original type. Shared titles and premises appear with the selected clause, with sibling clauses and page gaps omitted. The fragments keep a common horizontal frame and scale. Page opens the original page. The graph can grow large and paths can cross.
-
-**Symbols** follows verified bindings. If the exact glyph cannot be matched, the reader displays the searchable source key and lists it in the build output. Local binders have no per-glyph hotspots. Local references in project reviews remain navigation links.
+Direct inputs shows shared nodes once and keeps indirect paths lighter. **Direct only** hides unpinned indirect links without moving cards. At low zoom, cards show labels. Zoom in for the original type, or open Source for the shared title, premises and selected clause. Symbols without an exact glyph use their searchable source key. Local binders have no per-glyph hotspots.
 
 ## Use an existing project checker
 
-A project with its own checker can supply a trusted JSON export after checking the current inputs. The generator enters this route only with an explicit `--review`. It never falls back to it after a standard failure. The SHA-256 digests detect a changed source, manifest or PDF. They do not authenticate an auditor. Check and export again after changing any input.
-
-This example uses the standard checker to illustrate the interface. In a project adapter, pass the already checked object with entries, groups, labels, shared premises, clauses and symbol information.
+For a project adapter, pass its checked entries, groups, labels, shared premises, clauses and symbols to `export_review`. This example uses the standard checker. Only explicit `--review` selects this route. Recheck and export whenever inputs change. SHA-256 detects changes without authenticating the reviewer.
 
 ```python
 from pathlib import Path
@@ -90,9 +81,9 @@ The generator checks the manifest, the actual graph and the cost of extracting a
 | `--memory-mib` | 1024 | Estimated memory in MiB |
 | `--seconds` | 90 | Generation time in seconds |
 
-The memory estimate covers input and SVG sizes, glyphs, nodes, edges and routing caches. It is capped at one third of reported available memory, or 512 MiB when availability is unknown. Capacity failures report `READER_CAPACITY` with exit code 3. Incompatible inputs normally report `READER_INPUT` with code 2. The generator preserves existing output on failure and does not drop nodes or edges to meet a limit.
+The memory budget is also capped at one third of available memory, or 512 MiB if unknown. `READER_CAPACITY` (exit 3) and `READER_INPUT` (exit 2) preserve existing output. The reader never drops nodes or edges to fit.
 
-The browser checks graph size and memory before loading SVG, using device and heap information where available. Layout and route recomputation include time checks with a 15-second budget. On a detected failure the page shows an error and keeps the original PDF download available. Estimates and periodic checks cannot prevent every system termination or catch a single long operation before it completes.
+The browser checks memory and enforces a 15-second layout and routing budget. Detected failures leave the original PDF available. Estimates cannot guarantee recovery from system termination.
 
 ## Verify a build
 
@@ -106,6 +97,4 @@ node tools/reader/test_navigation.cjs local/example.reader.html
 node tools/reader/test_interactions.cjs local/example.reader.html
 ```
 
-The tests compare source fragments, symbol links, immediate uses and upstream paths. They exercise nested layouts, shared inputs, pins, navigation, interrupted gestures, resizing and restoration. Reduced graphs in disposable pages check that unrelated nodes cannot move the primary layout. Memory and timeout faults use simulated values.
-
-Distribute the portable kit intact. Its SHA256SUMS lists the included files, and the generator checks packaged interface components against their inventory. A source checkout reads the editable components directly.
+Keep the extracted kit intact. `SHA256SUMS` lists its files and the generator checks the packaged interface components.

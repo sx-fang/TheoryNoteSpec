@@ -115,15 +115,21 @@ async function exercise(browser,file){
     await p.keyboard.press('Enter');
     assert.deepEqual(await levels(),[root]);
     if(child)await node(child).click();
-    for(const [width,height] of [[320,540],[390,844],[740,360],[812,440],[1024,650],[1440,950]]){
+    const sizes=[[320,540],[390,844],[536,720],[740,360],[812,440],[836,540],[1024,650],[1360,920],[1440,950],[1822,950]];
+    for(const [width,height] of sizes){
       await p.setViewportSize({width,height});await frame();
       await el('#fitFocus').click();await frame();
       assert.deepEqual(await levels(),expected);
       await p.evaluate(()=>{
         const v=document.getElementById('viewport').getBoundingClientRect();
         const toggle=document.getElementById('moveNodes').getBoundingClientRect();
-        if(toggle.width<30||toggle.left<v.left||toggle.right>v.right+1||toggle.bottom>v.top+1)
-          throw Error('Move nodes control outside toolbar at '+innerWidth);
+        const bar=document.querySelector('header').getBoundingClientRect();
+        if(bar.height>(innerWidth>835?44:76)||v.top!==bar.bottom||document.body.scrollWidth>innerWidth)
+          throw Error('Toolbar consumed extra space at '+innerWidth);
+        const controls=[...document.querySelectorAll('header button,header label,header a')].map(c=>c.getBoundingClientRect());
+        if(toggle.width<30||controls.some((b,i)=>b.width<20||b.left<0||b.right>innerWidth+1||b.top<0||b.bottom>bar.bottom||
+          controls.slice(i+1).some(c=>Math.min(c.right,b.right)-Math.max(c.left,b.left)>1&&Math.min(c.bottom,b.bottom)-Math.max(c.top,b.top)>1)))
+          throw Error('Clipped or overlapping toolbar control at '+innerWidth);
         const pdf=document.querySelector('a.open').getBoundingClientRect();
         if(pdf.right>innerWidth+1||pdf.top<0||pdf.bottom>innerHeight||v.width<1||v.height<1)
           throw Error('Unusable view at '+innerWidth);
@@ -133,12 +139,23 @@ async function exercise(browser,file){
             throw Error('Off-screen focused node '+e.dataset.node+' at '+innerWidth);
         }
       });
+      if(width===320||width===1360){
+        const before=await state();
+        await el(width===320?'#legendToggle':'#noteTitle').click();
+        assert(await el('#noteInfo').isVisible());
+        assert.equal(await el('#noteInfo p').textContent(),await el('#noteTitle span').textContent());
+        assert.equal(await el('#noteInfo .legend span').count(),4);
+        await p.keyboard.press('Escape');await frame();
+        assert(await el('#noteInfo').isHidden());
+        assert(await el('#inspector').isVisible());
+        assert.deepEqual(await state(),before,'Title and legend disturbed the graph');
+      }
     }
     await p.keyboard.press('Escape');
     assert(await el('#inspector').isHidden());
     assert.equal(await el('html').getAttribute('data-reader'),'ready');
     assert.deepEqual(errors,[]);
-    console.log(file,'default pan, opt-in node dragging, interrupted drags, touch, keyboard, find and six viewport sizes OK');
+    console.log(file,'default pan, opt-in node dragging, interrupted drags, touch, keyboard, find and compact toolbar at',sizes.length,'viewport sizes OK');
   }finally{await p.close()}
 }
 (async()=>{
