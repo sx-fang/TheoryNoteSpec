@@ -1,0 +1,38 @@
+.automatic .noteCard{flex-direction:column;padding:12px 14px;align-items:stretch;justify-content:center;text-align:left;background:var(--surface,#fff);border-width:2px}
+.cardHead{display:none}
+.pdfBlock{display:block;text-align:left;max-width:100%;width:100%;min-height:0}
+.pdfBlock .printBlock{height:auto;max-width:100%;display:block}
+#large .printBlock{width:100%!important}
+.automatic .box.resultCard{background:#e6f0ff;border-color:#779ccc;--tone:#25588d}
+.automatic .box.resultCard .label{color:#fff;background:#25588d}
+[data-theme=dim] .automatic .box.resultCard{background:#cedef2}
+[data-theme=dark] .automatic .box.resultCard{background:#233c58;--tone:#a1ceff}
+[data-theme=dark] .automatic .box.resultCard .label{color:#132d4e;background:#a1ceff}
+.automatic .noteCard .label{font-weight:600}
+#board.automatic.compact .noteCard{align-items:center;justify-content:center;padding:0}
+#board.automatic.compact .cardHead{display:flex;align-items:center;justify-content:center}
+#board.automatic.compact .noteCard .label{font-size:min(var(--label-limit),var(--overviewSize,50px));line-height:1.1}
+#board.automatic.compact .pdfBlock{display:none}
+#board.automatic.compact .noteCard{border-width:5px}
+#board.automatic.compact .active{outline-width:7px}
+#board.automatic.compact .pinned{outline-width:9px}
+#board.automatic.compact #wires g .line{stroke-width:5px}
+#detail .kicker .row{flex-wrap:wrap}
+#detail .tags .tag svg{vertical-align:middle}
+#detail .sourceKey{font:12px/1.3 Consolas,monospace;color:var(--ink);overflow-wrap:anywhere;white-space:normal}
+#detail .tags .tag:has(.sourceKey){white-space:normal;overflow-wrap:anywhere}
+.leaf span{white-space:nowrap}
+.automatic .box.definition .label{color:white}
+[data-theme=dark] .automatic .box.definition .label{color:#32204d}
+#board.automatic.compact .noteCard{border-radius:18px}
+#board.automatic.compact .noteCard .label{padding:0 .11em;border-radius:.12em}
+.summaryMarks{display:none}
+#board.directView.compact .noteCard:not(.contextNode) .cardHead:has(.summaryMarks){
+  font-size:min(var(--summaryLimit),var(--overviewSize));gap:.45em;
+}
+#board.directView.compact .noteCard .cardHead:has(.summaryMarks) .label{font-size:inherit}
+#board.directView.compact .summaryMarks{display:flex;gap:.42em;color:var(--ink)}
+#progress:not([hidden]){padding:14px 20px;font-size:15px;color:var(--ink);background:var(--surface,#fff);border-bottom:1px solid var(--line)}
+#progress[role=alert]{margin:2rem auto;max-width:630px;border:1px solid var(--pin-border);border-radius:12px}
+main[inert]{visibility:hidden}
+html[data-reader=error] #workspace{display:none}

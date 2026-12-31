@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" data-theme="dim">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>__ORIGINAL_TITLE__</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172f39;--mut:#4d626c;--teal:#006a61;--foam:#e1f5ef;--line:#d9e3e1;--warm:#90501a;--sand:#fff3e2;--blue:#4155a3;--ice:#edf0ff;--paper:#fff;font:15px/1.55 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;color:var(--ink);background:#f5f7f6}
+body,h1,h2,h3,p{margin:0}
+button,input{color:inherit;font:inherit}
+a{color:var(--teal);text-decoration:none}
+a:hover{text-decoration:underline}
+button{border:none;cursor:pointer;background:none;padding:0}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #1679d4;outline-offset:3px}
+button:disabled{cursor:default;color:var(--mut)}
+
+.formula{position:relative;max-width:96%;background:white;color:var(--ink)}
+.formula svg{display:block;width:100%;height:auto;pointer-events:none}
+.hot{position:absolute;border-radius:2px;mix-blend-mode:multiply}
+.hot.lit,.hot:focus-visible,.hot:hover{background:#9fe8d4;box-shadow:0 0 0 1px #409d86;z-index:2}
+
+#detail{padding:18px 20px 21px}
+.crumb{font-size:13px;gap:7px;flex-wrap:wrap;color:var(--mut);margin-bottom:17px}
+.crumb button,.back{color:var(--teal)}
+.crumb button:hover,.back:hover{text-decoration:underline}
+.back{font-size:13px;min-height:24px}
+.kicker>span{font-size:13px;color:var(--mut)}
+.kicker a{font-size:13px;white-space:nowrap}
+h3{font-size:21px;margin:4px 0 10px}
+.excerpt{padding:13px 2px;margin:7px 0 11px;border-block:1px solid var(--line)}
+.excerpt .formula{margin:auto}
+.sectionHead{font-weight:600;font-size:14px;margin:18px 0 8px;gap:4px}
+.sectionHead small{color:var(--mut);font-size:12px;font-weight:400}
+.tags{flex-wrap:wrap;gap:6px}
+.tag{border-radius:6px;background:#f0f4f3;padding:4px 10px;font-size:13px;min-height:33px}
+.mathRun{height:1.2em;width:auto;vertical-align:-.32em;fill:currentColor;pointer-events:none}
+.tag .mathRun{font-size:19px}
+.tag span{font-size:11px;color:var(--mut);padding-left:6px}
+.tag:hover,.tag.chosen{background:var(--foam);color:var(--teal)}
+.leaves{position:relative;display:grid;gap:6px;padding-left:20px}
+.leaf{position:relative;display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:8px;text-align:left;padding:8px 10px;font-size:14px;min-height:43px}
+.leaf:before{position:absolute;content:"";left:-15px;width:14px;height:calc(100% + 7px);bottom:50%;border:solid #bbcfca;border-width:0 0 1px 1px;border-bottom-left-radius:5px;pointer-events:none}
+.leaf:first-child:before{height:50%}
+.leaf span{font-size:14px;color:var(--teal);font-weight:600;min-width:45px}
+.leaf small{margin-left:auto;color:var(--mut);white-space:nowrap}
+.leaf:after{content:"›";color:var(--mut);font-size:18px;line-height:1}
+.leaf:hover{background:#f6fbf9;border-color:#7ab5a9}
+.fine{margin-top:13px;color:var(--mut);font-size:13px}
+dialog{border:1px solid var(--line);border-radius:14px;width:min(470px,94vw);max-height:84vh;padding:0;color:var(--ink);background:white;box-shadow:0 16px 40px #122b3a22}
+dialog::backdrop{background:#122b3a50}
+dialog .panelTop{position:sticky;top:0;background:white;z-index:1}
+#lookup{width:100%;border:1px solid #a4bdb7;border-radius:8px;padding:9px 12px}
+#hits{padding:12px 20px 22px;display:grid;gap:7px}
+#hits .leaf:before{display:none}
+
+#zoom{width:min(1024px,96vw)}
+#large{padding:17px}
+#large>svg{display:block;width:100%;height:auto}
+.zoomBtn{color:var(--teal);font-size:13px;white-space:nowrap}
+.zoomBtn:hover{text-decoration:underline}
+
+/*MAP_CSS*/
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns:xlink="http://www.w3.org/1999/xlink"><defs><symbol id="pinIcon" viewBox="0 0 20 20"><path d="M6 2h8m-7 0v6l-3 3v1h12v-1l-3-3V2m-3 10v6" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"/></symbol><!--SHEETS--></defs></svg>
+
+<header>
+<div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 6Q10 4 16 9Q22 4 29 6V25Q22 23 16 28Q10 23 3 25ZM16 9V28M7 11L12 13M7 16L12 18M20 13L25 11M20 18L25 16"/></svg>TheoryNoteSpec</div>
+<h1>__ORIGINAL_TITLE__</h1>
+<div class="actions">
+<div id="theme" class="choices" role="group" aria-label="Color theme">
+<button data-value="light" title="Light" aria-label="Light"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="4"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M4 4l1.4 1.4m9.2 9.2L16 16M4 16l1.4-1.4m9.2-9.2L16 4"/></svg></button>
+<button data-value="dim" title="Dim" aria-label="Dim"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2"/><path d="M10 3a7 7 0 0 1 0 14Z" fill="currentColor"/></svg></button>
+<button data-value="dark" title="Dark" aria-label="Dark"><svg viewBox="0 0 20 20"><path d="M17.4 12.2A7.8 7.8 0 0 1 7.8 2.6a7.6 7.6 0 1 0 9.6 9.6Z"/></svg></button>
+</div>
+<button id="browse" aria-label="Search symbols and entries"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6.1"/><path d="M12.5 12.5L18 18"/></svg><span>Find</span></button>
+<button id="pages">Original pages</button>
+<a class="open" href="data:application/pdf;base64,__PDF_BYTES__" download="theory_note_template.pdf" title="Download the original PDF">PDF ↓</a>
+</div>
+</header>
+<main id="workspace">
+<section class="graph" aria-label="Statement graph">
+<div class="bar">
+<div class="legend"><span class="prem">Premises</span><span class="dep">Dependencies</span><span class="def">Definitions</span><span class="usage">Used by</span></div>
+<div class="tools">
+<div id="lineMode" class="choices" role="group" aria-label="Overview links">
+<button data-value="focus" title="Show links on hover, selection or pin">On demand</button>
+<button data-value="results" title="Show links to results">Results</button>
+<button data-value="all" title="Show all links">All</button>
+</div>
+<label title="Limit highlighted upstream links without moving nodes"><input type="checkbox" id="direct">Direct only</label>
+<div class="zoomset"><button id="zoomOut" aria-label="Zoom out">−</button><button id="actual" title="Actual size" aria-label="Actual size">100%</button><button id="zoomIn" aria-label="Zoom in">+</button></div>
+<button id="fit" title="Fit graph to window"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.55" fill="none" aria-hidden="true"><path d="M2 7V2H7M11 2H16V7M16 11V16H11M7 16H2V11"/></svg>Fit</button>
+<button id="resetLayout" disabled>Reset layout</button>
+</div></div>
+<div id="pins" hidden role="group" aria-label="Pinned dependencies">
+<span class="pinTitle"><svg aria-hidden="true"><use href="#pinIcon"/></svg>Pinned</span>
+<div id="pinList"></div><button id="clearPins">Clear pins</button>
+</div>
+<div id="viewport" role="region" aria-label="Statement graph" aria-description="Click a node to expand its direct inputs. Shift-click to view its source. Drag the background to pan." tabindex="0">
+<div id="board"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div>
+</div>
+</section>
+<aside id="inspector" hidden><div class="panelTop"><h2>Source</h2><div class="row"><button id="pin" aria-pressed="false"><svg aria-hidden="true"><use href="#pinIcon"/></svg><span>Pin</span></button><button class="back" id="back">← Back</button><button id="dismiss" aria-label="Close source" title="Close source">×</button></div></div>
+<div id="focusBar">
+<div class="focusHead"><strong>Layout</strong><span id="focusCount" aria-live="polite"></span>
+<button id="fitUpstream" hidden title="Fit every upstream dependency without rearranging the graph">Fit upstream</button>
+<button id="fitFocus" hidden title="Fit the selection, its dependencies and its direct uses">Fit focus</button></div>
+<div id="focusScope" class="choices" role="group" aria-label="Layout">
+<button data-value="original" title="Restore the original view and manual positions">Original</button>
+<button data-value="full" title="Arrange all upstream dependencies and direct users">Full context</button>
+<button data-value="inputs" title="Expand direct inputs and keep earlier levels in place">Direct inputs</button>
+</div>
+<div id="levelBar" hidden><div id="levelList" role="group" aria-label="Expanded nodes in layout priority order"></div>
+<button id="undoLevel" title="Collapse the most recent level and restore the previous view">Undo level</button></div>
+</div>
+<div id="detail" aria-live="polite"></div></aside>
+</main>
+<div id="quickMenu" hidden role="group" aria-label="Graph actions"></div>
+<dialog id="finder" aria-label="Find a symbol or entry"><div class="panelTop"><h2>Find in statements</h2><button class="back" id="close">Close ×</button><input id="lookup" type="search" aria-label="Symbol, label or title" placeholder="Symbol, label or title"></div><div id="hits"></div></dialog>
+<dialog id="zoom" aria-label="Original statement"><div class="panelTop"><h2 id="zoomTitle"></h2><button class="back" id="zoomClose">Close ×</button></div><div id="large"></div></dialog>
+<dialog id="paper" aria-label="Original pages"><div class="panelTop"><div class="row"><button class="back" id="prevPage">← Prev</button><h2 id="pageTitle"></h2><button class="back" id="nextPage">Next →</button></div><div class="row"><button id="pageLess" aria-label="Zoom out page">−</button><button id="pageMore" aria-label="Zoom in page">+</button><button id="closePaper" class="back">Close ×</button></div></div><div id="leafPage"></div></dialog>
+<!--PROGRAM-->
+</body>
+</html>

@@ -5,6 +5,8 @@ archive/
 audit_report.md
 private/
 local/
+*.reader.html
+node_modules/
 .env
 .env.*
 *.key
