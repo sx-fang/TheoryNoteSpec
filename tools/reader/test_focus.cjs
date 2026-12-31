@@ -24,7 +24,7 @@ async function blankCanvas(p,pan=false){
     pins:document.querySelector('#pinList').innerText,
     links:[...document.querySelectorAll('[data-focus-link]')].map(el=>[el.dataset.focusLink,el.getAttribute('class'),el.lastChild.getAttribute('d')])
   }));
-  const [x,y]=await p.locator('#viewport').evaluate(el=>{
+  const findBlank=()=>p.locator('#viewport').evaluate(el=>{
     const v=el.getBoundingClientRect();
     for(let y=Math.ceil(v.top)+9;y<v.bottom-32;y+=19)for(let x=Math.ceil(v.left)+9;x<v.right-48;x+=19){
       const hit=document.elementFromPoint(x,y);
@@ -33,6 +33,7 @@ async function blankCanvas(p,pan=false){
     throw Error('No blank canvas available');
   });
   const before=await state();
+  const [x,y]=await findBlank();
   await p.mouse.click(x,y);
   assert.deepEqual(await state(),before,'Background click changed the view');
   if(pan){
@@ -41,7 +42,9 @@ async function blankCanvas(p,pan=false){
     const after=await state();
     assert.notEqual(after.camera,before.camera);
     assert.deepEqual({...after,camera:before.camera},before,'Panning changed the selection or layout');
-    await p.mouse.click(x,y);
+    // A card may now occupy the original screen coordinates.
+    const [nextX,nextY]=await findBlank();
+    await p.mouse.click(nextX,nextY);
     assert.deepEqual(await state(),after,'Background click reset the panned view');
   }
 }
