@@ -23,12 +23,12 @@ The generator reads files without running TeX or project scripts. Standard check
 | --- | --- |
 | Click the title or Legend | Show the full title and link colors. Escape dismisses this panel. |
 | Hover in On demand | Preview direct inputs when nothing is selected. Original layout also offers Results and All. |
-| Click a card | Expand Direct inputs without opening Source. Click another card to add a level or revisit an expanded card. Earlier levels keep priority. |
+| Click a card | Expand Direct inputs in place at the current zoom. Click the last expanded card again to undo one level. Clicking an earlier card selects it without collapsing other levels. |
 | Right-click a card | Open Source. Shift-click or the Source button also works. Close with × or Escape to keep the selection, levels and zoom. |
 | Find or `/` | Search by symbol key, title or label. Follow Symbols to the declaration. |
 | Drag or scroll | Pan from any card or background, or zoom at the pointer. Enable Move nodes to reposition cards. Escape cancels a drag. Blank clicks keep the view. |
 | Use the floating controls | Pin dependencies, change layouts or choose ⋯ for more actions, including Start here, Enlarge and Original page. Narrow windows also list layouts and levels there. |
-| Fit focus / Fit upstream / Fit | Frame expanded levels, include indirect dependencies or show the entire graph. |
+| Fit focus / Fit upstream / Fit | Frame expanded levels, include indirect dependencies or show the entire graph. Click a level number to frame that level. |
 | Undo level / Back | Restore the previous level and viewport or follow reading history. |
 | Clear / Reset layout | Clear the selection and restore the overview, or remove manual adjustments in the current layout. |
 

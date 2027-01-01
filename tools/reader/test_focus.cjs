@@ -279,7 +279,23 @@ async function check(browser,file){
         await p.locator('#moreActions').click();
         await p.locator('#quickMenu [data-action="'+op+'"]').click({timeout:3000});
       };
-      const view=()=>p.locator('#board').evaluate(el=>el.style.transform);
+      // Compare the actual projection, including the layout's local origin.
+      const view=()=>node(chain[0]).evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return [r.x,r.y,r.width,r.height].map(n=>Math.round(n*10));
+      });
+      async function expand(id){
+        const position=()=>node(id).evaluate(el=>{
+          const r=el.getBoundingClientRect();
+          return [r.x+r.width/2,r.y+r.height/2,document.getElementById('board').style.transform];
+        });
+        const [x,y,camera]=await position();
+        await node(id).click();
+        const [u,v,next]=await position();
+        assert.equal(next,camera,'Expansion changed the camera for '+id);
+        assert(Math.hypot(u-x,v-y)<.2,'Expansion moved '+id);
+        await p.locator('#fitFocus').click();
+      }
       const directEdges=levels=>levels.flatMap(id=>data[id].needs.map(t=>t+'/'+id)).sort();
       async function nested(levels,prev){
         const core=new Set(levels.flatMap(id=>[id,...data[id].needs]));
@@ -300,13 +316,23 @@ async function check(browser,file){
         return {...snap,bright,camera:await view()};
       }
       const [a,b,c]=chain;
-      await node(a).click();
+      await expand(a);
       const one=await nested([a]);
-      await node(b).click();
+      await expand(b);
       const two=await nested([a,b],one);
-      await node(c).click();
+      await expand(c);
       const three=await nested(chain,two);
       await checkView(new Set(Object.keys(three.pos)));
+      // A card click must restore the same layout, routes and camera as Undo level.
+      await node(c).click();
+      assert.deepEqual(await nested([a,b]),two);
+      await node(b).click();
+      assert.deepEqual(await nested([a]),one);
+      await node(a).click();
+      assert.equal(await p.locator('[data-level-key]').count(),0);
+      assert.equal(await p.locator('#focusScope').getAttribute('data-value'),'original');
+      for(const id of chain)await expand(id);
+      assert.deepEqual(await nested(chain),three);
       await blankCanvas(p,true);
       await p.locator('#fitFocus').click();
       await p.locator('#direct').check();
@@ -344,14 +370,14 @@ async function check(browser,file){
       await p.locator('#fitFocus').click();
       const fourth=Object.keys(three.pos).find(id=>!chain.includes(id)&&data[id].needs.length);
       if(fourth){
-        await node(fourth).click();
+        await expand(fourth);
         await nested([...chain,fourth],expanded);
         await p.locator('#undoLevel').click();
       }
       const other=roots.find(id=>!chain.includes(id)&&data[id].needs.some(s=>s in three.pos));
       if(other){
         await p.locator('#fit').click();
-        await node(other).click();
+        await expand(other);
         await nested([...chain,other],expanded);
         await p.locator('#undoLevel').click();await p.locator('#fitFocus').click();
       }

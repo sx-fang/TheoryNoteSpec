@@ -15,6 +15,17 @@ async function exercise(browser,file){
   const camera=()=>el('#board').evaluate(b=>b.style.transform);
   const levels=()=>el('[data-level-key]').evaluateAll(list=>list.map(e=>e.dataset.levelKey));
   const frame=()=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  async function anchored(id,activate){
+    const snapshot=()=>node(id).evaluate(el=>{
+      const r=el.getBoundingClientRect(),v=document.getElementById('viewport');
+      return [document.getElementById('board').style.transform,v.scrollLeft,v.scrollTop,r.x+r.width/2,r.y+r.height/2];
+    });
+    const before=await snapshot();
+    await activate();await frame();
+    const after=await snapshot();
+    assert.deepEqual(after.slice(0,3),before.slice(0,3),'Camera changed on '+id);
+    assert(Math.hypot(after[3]-before[3],after[4]-before[4])<.2,'Card moved on '+id);
+  }
   const state=()=>p.evaluate(()=>{
     const all=s=>[...document.querySelectorAll(s)];
     return [document.getElementById('board').style.transform,
@@ -89,23 +100,43 @@ async function exercise(browser,file){
     await toggleMovement(false);
     const wide=await el('#viewport').boundingBox();
     assert(await el('#focusBar').isHidden());
-    await node(root).tap();
+    const overview=await state();
+    await anchored(root,()=>node(root).tap());
+    assert.deepEqual(await levels(),[root]);
+    await anchored(root,()=>node(root).tap());
+    assert.deepEqual(await state(),overview,'Tapping the only level did not restore the original view');
+    assert(await el('#focusBar').isHidden());
+    await anchored(root,()=>node(root).tap());
     assert(await el('#inspector').isHidden()&&await el('#focusBar').isVisible());
     assert.deepEqual(await el('#viewport').boundingBox(),wide,'Left click shrank the graph');
     assert.deepEqual(await levels(),[root]);
+    await el('#fitFocus').click();await frame();
     await panFromCard();
     await toggleMovement(true);
-    if(child)await node(child).click();
     const expected=child?[root,child]:[root];
+    if(child){
+      const parent=await state();
+      await anchored(child,()=>node(child).click());
+      assert.deepEqual(await levels(),expected);
+      await anchored(child,()=>node(child).click());
+      assert.deepEqual(await state(),parent,'Clicking the newest node did not undo exactly one level');
+      await anchored(child,()=>node(child).click());
+      await anchored(root,()=>node(root).click());
+      assert.deepEqual(await levels(),expected,'Selecting an earlier node undid a level');
+      await anchored(child,()=>node(child).click());
+      assert.deepEqual(await state(),parent,'Revisiting an earlier node broke undo');
+      await anchored(child,()=>node(child).click());
+    }
     assert.deepEqual(await levels(),expected);
     assert.equal(await move.getAttribute('aria-pressed'),'true');
+    await el('#fitFocus').click();await frame();
     await interrupt('Escape');
     await interrupt('pointercancel');
     await toggleMovement(false);
     await panFromCard();
     assert(await el('#inspector').isHidden(),'Nested inputs opened Source');
     const focusedState=await state();
-    await node(child||root).click({button:'right'});await frame();
+    await anchored(child||root,()=>node(child||root).click({button:'right'}));
     assert(await el('#inspector').isVisible()&&await el('#quickMenu').isHidden());
     assert.equal(await el('#detail .kicker span').first().textContent(),data[child||root].id);
     assert.deepEqual(await state(),focusedState,'Opening Source changed the graph');
@@ -118,7 +149,7 @@ async function exercise(browser,file){
     assert.deepEqual(await el('#viewport').boundingBox(),wide);
     assert.deepEqual(await state(),focusedState,'Closing Source lost a level or changed the camera');
     if(child){
-      await node(root).click({button:'right'});await frame();
+      await anchored(root,()=>node(root).click({button:'right'}));
       assert.equal(await el('#detail .kicker span').first().textContent(),data[root].id);
       await p.keyboard.press('Escape');await frame();
       assert(await el('#inspector').isHidden());
@@ -127,6 +158,39 @@ async function exercise(browser,file){
     await el('#clearSelection').click();
     assert.equal(await camera(),initial);
     assert.equal(await el('#focusScope').getAttribute('data-value'),'original');
+    const box=await node(root).boundingBox();
+    await p.mouse.move(box.x+box.width/2,box.y+box.height/2);
+    await p.mouse.wheel(0,-250);await frame();
+    await p.mouse.down();
+    await p.mouse.move(wide.x+wide.width/2,wide.y+wide.height/2,{steps:5});
+    await p.mouse.up();await frame();
+    const custom=await camera();
+    assert.notEqual(custom,initial);
+    await anchored(root,()=>node(root).click());
+    assert.deepEqual(await levels(),[root]);
+    await anchored(root,()=>node(root).click({modifiers:['Shift']}));
+    assert.deepEqual(await levels(),[root]);
+    await el('#dismiss').click();
+    await anchored(root,()=>node(root).click());
+    assert.deepEqual(await levels(),[]);
+    assert.equal(await camera(),custom,'Clicking the first node again lost the manual view');
+    assert.equal(await el('#focusScope').getAttribute('data-value'),'original');
+    await anchored(root,()=>node(root).click());
+    await el('#clearSelection').click();
+    assert.equal(await camera(),custom,'Clear lost the manual view');
+    // Place the card where the selection toolbar normally appears. A second
+    // physical click at the same pixel must still reach the card.
+    const edgeX=wide.x+wide.width/2,edgeY=wide.y+wide.height-26;
+    const current=await node(root).boundingBox();
+    await p.mouse.move(current.x+current.width/2,current.y+current.height/2);
+    await p.mouse.down();await p.mouse.move(edgeX,edgeY,{steps:5});await p.mouse.up();
+    const atEdge=await state();
+    await anchored(root,()=>p.mouse.click(edgeX,edgeY));
+    assert.deepEqual(await levels(),[root]);
+    assert.equal(await p.evaluate(([x,y])=>document.elementFromPoint(x,y).closest('[data-node]')?.dataset.node,
+      [edgeX,edgeY]),root,'Selection toolbar intercepted a repeat click');
+    await anchored(root,()=>p.mouse.click(edgeX,edgeY));
+    assert.deepEqual(await state(),atEdge);
     await p.keyboard.press('/');
     await el('#hits [data-to="'+root+'"]').click();
     assert(await el('#inspector').isVisible());
@@ -135,7 +199,8 @@ async function exercise(browser,file){
     await node(root).focus();
     await p.keyboard.press('Enter');
     assert.deepEqual(await levels(),[root]);
-    if(child)await node(child).click();
+    await el('#fitFocus').click();await frame();
+    if(child)await anchored(child,()=>node(child).click());
     const sizes=[[320,540],[390,844],[536,720],[740,360],[812,440],[836,540],[1024,650],[1360,920],[1440,950],[1822,950]];
     for(const [width,height] of sizes){
       await p.setViewportSize({width,height});await frame();
@@ -184,7 +249,7 @@ async function exercise(browser,file){
     assert(await el('#inspector').isHidden()&&await el('#focusBar').isHidden());
     assert.equal(await el('html').getAttribute('data-reader'),'ready');
     assert.deepEqual(errors,[]);
-    console.log(file,'default pan, opt-in node dragging, interrupted drags, touch, keyboard, find, independent Source panel and compact toolbar at',sizes.length,'viewport sizes OK');
+    console.log(file,'click to undo, bottom-edge clicks, pan, node dragging, interrupted drags, touch, keyboard, find, independent Source panel and compact toolbar at',sizes.length,'viewport sizes OK');
   }finally{await p.close()}
 }
 (async()=>{

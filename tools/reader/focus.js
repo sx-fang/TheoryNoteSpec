@@ -120,16 +120,18 @@ function attachLevel(level,occupied){
   const [l,t,r]=occupied;
   const anchored=!added.has(key);
   const [x,y,w,h]=boxes[key];
-  const cx=anchored?x+w/2:(l+r)/2,cy=anchored?y+h/2:t;
+  // An indirect input or a peripheral label can be promoted to a new
+  // branch. Keep its center and pack only its new inputs around it.
+  const [cx,cy]=anchored?[x+w/2,y+h/2]:(level.anchor||[(l+r)/2,t-h/2-76]);
   const fresh=[...added].filter(id=>id!==key);
   const gap=42;
   // Compare the distances to the three available faces. Prefer open
   // space above a card unless its outer side is closer.
   const fanOut=focused.rays?.has(key)&&fresh.length>=3;
-  const side=anchored&&data[key].role!=='Clause'&&(fanOut||Math.min(x-l,r-x-w)<y-t+24)?
-    (cx<(l+r)/2?-1:1):0;
+  const flank=anchored?data[key].role!=='Clause'&&(fanOut||Math.min(x-l,r-x-w)<y-t+24):cy>t;
+  const side=flank?(cx<(l+r)/2?-1:1):0;
   level.side=side;
-  if(!anchored)positionFocus(key,Math.round(cx-w/2),Math.round(t-h-76));
+  if(!anchored)positionFocus(key,cx-w/2,cy-h/2);
   if(!fresh.length)return;
   const cross=id=>boxes[id][side?3:2],depth=id=>boxes[id][side?2:3];
   const breadth=fresh.reduce((s,id)=>s+cross(id)+gap,0);
@@ -145,7 +147,7 @@ function attachLevel(level,occupied){
     row.depth=Math.max(row.depth,depth(id));
     row.ids.push(id);
   }
-  let edge=side?(side<0?l-100:r+100):(anchored?t:boxes[key][1])-90;
+  let edge=side?(side<0?Math.min(l,cx-w/2)-100:Math.max(r,cx+w/2)+100):(anchored?t:boxes[key][1])-90;
   for(const row of lines){
     let q=(side?cy:cx)-row.span/2;
     for(const id of row.ids){
@@ -302,7 +304,9 @@ function arrangeContext(){
   focused.viewport=[vw,vh];
   focused.split=null;
   if(!others.length)return;
-  const fit=Math.max(.01,focusScale()),center=(x+r)/2;
+  // A click keeps the reader's zoom. Use that scale for peripheral labels
+  // until an explicit fit requests a new frame.
+  const fit=Math.max(.01,focused.contextScale||focusScale()),center=(x+r)/2;
   const gap=Math.ceil(6/fit),h=Math.ceil(23/fit),font=12/fit;
   const limit=Math.max((vw-28)/fit,r-x-32);
   const ctx=document.createElement('canvas').getContext('2d');
@@ -328,12 +332,15 @@ function arrangeContext(){
     }
     row.width+=w+(row.ids.length?gap:0);row.ids.push(id);
   }
-  const space=(vh/fit-(b-y))/2;
+  const space=focused.contextScale?0:(vh/fit-(b-y))/2;
   const step=h+gap,room=Math.max(1,Math.floor((space-gap)/step));
   const inset=Math.max(0,space-Math.min(room,rows.length)*step-gap);
+  // Leave room for a label to grow into its full card at the same center.
+  let top=-Infinity;
   for(const [i,row] of rows.entries()){
     const d=inset+i*step+(i>=room?Math.max(0,space-inset-room*step)+gap:0);
-    const top=Math.round(Math.max(b,focused.allBounds[3])+d);
+    const clearance=Math.max(0,...row.ids.map(id=>(original[id][3]-h)/2));
+    top=Math.ceil(Math.max(top+step,Math.max(b,focused.allBounds[3])+Math.max(d,clearance)));
     let left=Math.round(center-row.width/2);
     for(const id of row.ids){
       positionFocus(id,left,top);left+=boxes[id][2]+gap;
@@ -498,12 +505,12 @@ function settleFocus(initial=false,moved=null,keep=0){
   if(!initial)applyView();
 }
 function centerFocus(fitGroup){
-  const [x,y,r,b]=focused.bounds;
-  if(focused.direct&&fitGroup&&(focused.viewport[0]!==vw||focused.viewport[1]!==vh)){
+  if(focused.direct&&fitGroup&&(focused.contextScale||focused.viewport[0]!==vw||focused.viewport[1]!==vh)){
+    focused.contextScale=null;
     arrangeContext();refreshFocusLinks();
   }
   if(fitGroup&&vw&&vh)scale=focusScale();
-  tx=(vw-(x+r)*scale)/2;ty=(vh-(y+b)*scale)/2;
+  centerBounds(focused.bounds);
   bringIntoView(focused.root);
   // A tall subgraph can leave a wide empty margin. Keep the other cards
   // beyond the viewport as well as the graph, without moving the focus.
@@ -516,8 +523,12 @@ function centerFocus(fitGroup){
     }
   }
 }
-function syncFocus(k,reset=false,explicit=false,restart=false){
+function syncFocus(k,{reset=false,explicit=false,restart=false,anchor=null,inspect=false}={}){
   readViewport();
+  if(inspect){
+    if(focused?.direct)markLevel(k);
+    applyView(false);return;
+  }
   if(!k||$('focusScope').dataset.value==='original'){
     if(focused){
       const saved=focused.saved;
@@ -526,7 +537,7 @@ function syncFocus(k,reset=false,explicit=false,restart=false){
         boxes[id][0]=x;boxes[id][1]=y;nodeLabels[id].style.transform=transform;
       }
       for(const [tag,order] of saved.ports)tag.style.order=order;
-      focused=null;focusLinks.replaceChildren();divider.hidden=true;board.classList.remove('reflow');
+      placeLayout();focused=null;focusLinks.replaceChildren();divider.hidden=true;board.classList.remove('reflow');
       $('fitFocus').hidden=$('fitUpstream').hidden=true;$('focusCount').textContent='';
       $('resetLayout').disabled=saved.disabled;extent=saved.extent;
       scale=saved.scale;tx=saved.x-viewX;ty=saved.y-viewY;
@@ -537,14 +548,17 @@ function syncFocus(k,reset=false,explicit=false,restart=false){
   const direct=directFocus();
   if(direct&&focused?.direct&&!restart){
     if(reset){settleFocus(true);centerFocus(true)}
-    markLevel(k);bringIntoView(k);return;
+    markLevel(k);
+    if(anchor)applyView(false);
+    else bringIntoView(k);
+    return;
   }
   if(focused?.root===k&&focused.direct===direct&&!reset&&!restart){bringIntoView(k);return}
   restoreContext();
   const saved=focused?.saved||{positions:Object.keys(boxes).map(id=>[id,[boxes[id][0],boxes[id][1],nodeLabels[id].style.transform]]),
     ports:[...board.querySelectorAll('.ports button')].map(tag=>[tag,tag.style.order]),
     scale,x:tx+viewX,y:ty+viewY,extent,disabled:$('resetLayout').disabled};
-  focused={root:k,saved,drawn:[],direct};
+  focused={root:k,saved,drawn:[],direct,contextScale:anchor?scale:null};
   board.classList.add('reflow');$('fitFocus').hidden=false;
   if(direct){
     focused.levels=[directLevel(k)];
@@ -559,15 +573,22 @@ function syncFocus(k,reset=false,explicit=false,restart=false){
     focusPositions(upstream);
   }
   $('fitFocus').title=direct?'Fit all expanded nodes and their direct inputs':'Fit the selection, its dependencies and its direct uses';
-  settleFocus(true);centerFocus(explicit||reset);
+  settleFocus(true);
+  if(anchor){
+    const [x,y,w,h]=boxes[k];
+    placeLayout(anchor[0]-x-w/2,anchor[1]-y-h/2);
+    applyView(false);
+  }else{
+    placeLayout();centerFocus(explicit||reset);
+  }
 }
 function markLevel(k){
   for(const btn of $('levelList').children)btn.setAttribute('aria-current',String(btn.dataset.levelKey===k));
 }
 function frameBounds([l,t,r,b]){
-  readViewport();
+  readViewport(true);
   scale=Math.min(1.25,vw/(r-l),vh/(b-t));
-  tx=(vw-(l+r)*scale)/2;ty=(vh-(t+b)*scale)/2;
+  centerBounds([l,t,r,b]);
   applyView();
 }
 function visitLevel(i){
@@ -575,26 +596,34 @@ function visitLevel(i){
   if(base(inspected())!==level.key)select(level.key,'','',true);
   frameBounds(level.bounds);
 }
-function expandInputs(k){
+function expandInputs(k,anchor=null){
   const f=focused;
   const found=f.levels.findIndex(level=>level.key===k);
-  if(found>=0){visitLevel(found);return}
+  if(found>=0){
+    if(!anchor)visitLevel(found);
+    else if(base(inspected())!==k)select(k,'','',true,{anchor});
+    return;
+  }
   readViewport();
   const level=directLevel(k);
+  level.anchor=anchor;
   level.before={trail:[...trail],marked};
-  level.camera={scale,x:tx+viewX,y:ty+viewY};
+  level.camera={scale,x:tx+viewX,y:ty+viewY,contextScale:f.contextScale};
+  f.contextScale=anchor?scale:null;
   previous.push(level.before);
   restoreContext();
   f.levels.push(level);
   collectLevels();settleFocus(true,null,f.levels.length-1);
-  trail=[k];marked='';show();
-  centerFocus(true);
+  trail=[k];marked='';show({anchor});
+  if(!anchor)centerFocus(true);
 }
 function undoLevel(){
-  if(!focused?.direct||focused.levels.length<2)return;
+  if(!focused?.direct)return;
+  if(focused.levels.length===1)return clearSelection();
   const f=focused;
   restoreContext();
   const {before,camera}=f.levels.pop();
+  f.contextScale=camera.contextScale;
   const i=previous.lastIndexOf(before);
   if(i>=0)previous.length=i;
   collectLevels();settleFocus(true,null,f.levels.length);
@@ -602,19 +631,19 @@ function undoLevel(){
   scale=camera.scale;tx=camera.x-viewX;ty=camera.y-viewY;applyView();
 }
 function restartInputs(k){
-  syncFocus(k,false,true,true);
+  syncFocus(k,{explicit:true,restart:true});
   if(k!==base(inspected()))select(k,'','',true);
   else illuminate(k,true);
 }
 $('undoLevel').onclick=undoLevel;
-function switchFocus(){
+function switchFocus(anchor=null){
   const k=base(inspected());
   pinControl(k);
-  syncFocus(k,false,true);
+  syncFocus(k,{explicit:true,anchor});
   illuminate(k,true);
 }
-const setLayout=choices('focusScope','original',switchFocus);
-$('fitFocus').onclick=()=>{if(focused){readViewport();centerFocus(true)}};
+const setLayout=choices('focusScope','original',()=>switchFocus());
+$('fitFocus').onclick=()=>{if(focused){readViewport(true);centerFocus(true)}};
 $('fitUpstream').onclick=()=>{
   if(!focused?.direct)return;
   frameBounds(focused.allBounds);

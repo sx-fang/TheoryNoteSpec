@@ -196,10 +196,23 @@ function illuminate(key,force=false,edge=null){
 let scale=1,tx=0,ty=0,vw=0,vh=0,viewX=0,viewY=0;
 let extent=[0,0,W,H];
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
-function applyView(){
+// Layout coordinates are local to a graph. Align both layers at the clicked
+// card, without changing the user's pan and zoom on the board itself.
+let layoutX=0,layoutY=0;
+function placeLayout(x=0,y=0){
+  layoutX=x;layoutY=y;
+  const offset=x||y?'translate('+x+'px,'+y+'px)':'';
+  $('nodes').style.transform=svg.style.transform=offset;
+}
+function centerBounds([l,t,r,b]){
+  tx=(vw-(l+r+2*layoutX)*scale)/2;
+  ty=(vh-(t+b+2*layoutY)*scale)/2;
+}
+function applyView(constrain=true){
   const bound=(t,size,lo,hi)=>clamp(t,Math.min(size/3,60)-hi*scale,size-Math.min(size/3,60)-lo*scale);
-  if(!movingUnit?.active){
-    tx=bound(tx,vw,extent[0],extent[2]);ty=bound(ty,vh,extent[1],extent[3]);
+  if(constrain&&!movingUnit?.active){
+    tx=bound(tx,vw,extent[0]+layoutX,extent[2]+layoutX);
+    ty=bound(ty,vh,extent[1]+layoutY,extent[3]+layoutY);
   }
   board.classList.toggle('compact',scale<.55);
   board.style.setProperty('--overviewSize',Math.max(36,12/scale)+'px');
@@ -211,11 +224,10 @@ function applyView(){
 }
 const minScale=()=>Math.min(vw/(extent[2]-extent[0]),vh/(extent[3]-extent[1]));
 function fit(){
-  readViewport();
+  readViewport(true);
   if(!vw||!vh)return;
   scale=minScale();
-  tx=(vw-(extent[0]+extent[2])*scale)/2;
-  ty=(vh-(extent[1]+extent[3])*scale)/2;
+  centerBounds(extent);
   applyView();
 }
 function magnify(value,x=vw/2,y=vh/2){
@@ -225,23 +237,24 @@ function magnify(value,x=vw/2,y=vh/2){
 }
 // Keep board coordinates fixed on screen when the inspector, toolbar or
 // pin strip takes up space. Fit is an explicit operation.
-function readViewport(){
+function readViewport(reframe=false){
   const r=view.getBoundingClientRect();
   tx+=viewX-r.x;ty+=viewY-r.y;
   vw=r.width;vh=r.height;viewX=r.x;viewY=r.y;
   // Fit to the unobstructed area, while still letting the map pan behind the controls.
   const dock=$('focusBar');
+  if(reframe||dock.hidden)dock.style.translate='';
   if(!dock.hidden)vh=Math.max(1,Math.min(vh,dock.getBoundingClientRect().top-viewY-4));
 }
-function resize(){readViewport();applyView()}
+function resize(){readViewport();applyView(false)}
 function bringIntoView(k){
   const [x,y,w,h]=boxes[k];
   const reveal=(start,length,room)=>{
     if(length>room-16)return clamp(start,room-length-8,8)-start;
     return clamp(start,8,room-length-8)-start;
   };
-  tx+=reveal(tx+x*scale,w*scale,vw);
-  ty+=reveal(ty+y*scale,h*scale,vh);
+  tx+=reveal(tx+(x+layoutX)*scale,w*scale,vw);
+  ty+=reveal(ty+(y+layoutY)*scale,h*scale,vh);
   applyView();
 }
 new ResizeObserver(resize).observe(view);
@@ -265,7 +278,7 @@ moveButton.onclick=()=>{
   moveButton.setAttribute('aria-pressed',String(enabled));
   moveButton.title=enabled?'Lock node positions and pan from any card':'Enable dragging individual nodes';
   view.setAttribute('aria-description',enabled?
-    'Click a node to expand its direct inputs. Shift-click to view its source. Drag a node to move it or drag the background to pan.':defaultGestures);
+    'Click a node to expand its direct inputs. Click the last expanded node again to undo one level. Shift-click to view its source. Drag a node to move it or drag the background to pan.':defaultGestures);
 };
 function gesture(){
   const [a,b]=fingers.values();
@@ -348,13 +361,19 @@ function setSource(open){
   $('sourceToggle').setAttribute('aria-expanded',String(open));
 }
 function inspectNode(k){
-  if(base(inspected())!==k){
-    const camera=[tx,ty,scale];
-    select(k,'','',true);
-    [tx,ty,scale]=camera;
-    applyView();
-  }
+  if(base(inspected())!==k)select(k,'','',true,{inspect:true});
   setSource(true);
+}
+// A newly visible or wider toolbar must not intercept the next click.
+function keepClickClear(event,card){
+  const dock=$('focusBar');
+  if(!event.detail||dock.hidden)return;
+  dock.style.translate='';
+  const r=dock.getBoundingClientRect(),{clientX:x,clientY:y}=event;
+  if(x<r.left||x>r.right||y<r.top||y>r.bottom)return;
+  const gap=clamp(y-card.getBoundingClientRect().top+5,14,48);
+  const lift=Math.min(r.top-viewY-4,Math.ceil(r.bottom-y+gap));
+  if(lift>0)dock.style.translate='0 -'+lift+'px';
 }
 $('sourceToggle').onclick=()=>setSource($('inspector').hidden);
 $('clearSelection').onclick=()=>clearSelection();
@@ -363,8 +382,13 @@ document.addEventListener('click',event=>{
   if(!b)return;
   const d=b.dataset;
   if(d.node){
-    if(event.shiftKey)inspectNode(d.node);
-    else openLayout(d.node,'inputs');
+    if(event.shiftKey){inspectNode(d.node);return}
+    if(focused?.direct&&focused.levels.at(-1).key===d.node)undoLevel();
+    else{
+      const [x,y,w,h]=boxes[d.node];
+      openLayout(d.node,'inputs',[x+w/2,y+h/2]);
+    }
+    keepClickClear(event,b);
   }
   else if(d.pinRoot)select(d.pinRoot,'','',true);
   else if(d.unpin){pins.delete(d.unpin);refreshPins()}
@@ -416,13 +440,11 @@ view.addEventListener('pointerleave',()=>{if(!inspected())illuminate('')});
 // Right-click opens the card itself. Keep the action menu off the card.
 const quick=$('quickMenu');
 function hideQuick(){quick.hidden=true;quick.replaceChildren()}
-function openLayout(k,mode){
-  if(mode==='inputs'&&focused?.direct){expandInputs(k);return}
-  const same=base(inspected())===k;
+function openLayout(k,mode,anchor=null){
+  if(mode==='inputs'&&focused?.direct){expandInputs(k,anchor);return}
   setLayout(mode);
-  if(!same)select(k,'','',true);
-  else switchFocus();
-  if(focused)centerFocus(true);
+  if(base(inspected())!==k)select(k,'','',true,{anchor,explicit:true});
+  else switchFocus(anchor);
 }
 view.addEventListener('contextmenu',e=>{
   if(e.shiftKey||dragging)return;
@@ -799,7 +821,7 @@ function finishMove(cancelled=false){
   settle();
 }
 $('resetLayout').onclick=()=>{
-  if(focused){syncFocus(base(inspected()),true);return}
+  if(focused){syncFocus(base(inspected()),{reset:true});return}
   for(const k of units){const [x,y]=frames[k]||original[k];setPosition(k,x,y)}
   settle();fit();
 };

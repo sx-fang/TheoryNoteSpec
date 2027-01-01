@@ -230,7 +230,7 @@ function settle(){
 let trail=[],marked='',previous=[];
 const inspected=()=>trail.at(-1)||'';
 const leaf=k=>'<button class="leaf" data-to="'+k+'"><span>'+name(k)+'</span>'+heading(k)+'</button>';
-function show(){
+function show(options){
   const k=inspected();$('focusBar').hidden=!k;
   if(!k)setSource(false);
   $('direct').disabled=!k;$('back').disabled=!previous.length&&trail.length<2;pinControl(k);
@@ -257,12 +257,12 @@ function show(){
     if(outputs[k].length)html+='<div class="sectionHead">Used by</div><div class="tags">'+buttons(outputs[k],t=>'<button class="tag" data-to="'+t+'">'+name(t)+'</button>')+'</div>';
     $('detail').innerHTML=html;$('inspector').scrollTop=$('detail').scrollTop=0;
   }else $('detail').replaceChildren();
-  illuminate(k,true);syncFocus(k);
+  illuminate(k,true);syncFocus(k,options);
 }
-function select(k,glyph='',context='',fresh=false){
+function select(k,glyph='',context='',fresh=false,options){
   if(trail.length)previous.push({trail:[...trail],marked});
   if(fresh)trail=[];
-  trail=trail.includes(k)?trail.slice(0,trail.indexOf(k)+1):[...trail,k];marked=glyph;show();
+  trail=trail.includes(k)?trail.slice(0,trail.indexOf(k)+1):[...trail,k];marked=glyph;show(options);
 }
 function clearSelection(){trail=[];previous=[];marked='';show()}
 function search(){
